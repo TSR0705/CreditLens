@@ -53,7 +53,7 @@
   },
   "calibration_and_decisioning": {
     "calibration_method": "Isotonic Regression",
-    "calibration_holdout": "Internal stratified 80/20 train split (N=43,052)",
+    "calibration_holdout": "Legacy E3 in-memory only: internal stratified 80/20 train split (N=43,052 cal / 172,205 fit); NOT used by served Phase 11 calibrator.",
     "operating_thresholds": {
       "default": 0.5,
       "optimal_f1": 0.17,
@@ -76,7 +76,17 @@
     },
     "independent_calibrator_artifact": "artifacts/models/phase11_independent_calibrator.joblib",
     "calibration_fitting_method": "5-Fold Stratified Out-of-Fold (OOF) cross-fitting strictly on Training Set (N=215,257)",
-    "validation_leakage_status": "Zero validation or test data rows/labels accessed during calibration fitting"
+    "validation_leakage_status": "Zero validation or test data rows/labels accessed during calibration fitting",
+    "legacy_phase8_val_fit_calibrator": {
+      "artifact": "artifacts/models/phase8_calibrated_model.joblib",
+      "fitting_method": "Isotonic regression fitted in-sample on Validation Split (N=46,127, 100% overlap; zero test leakage)",
+      "status": "Legacy historical comparison only; validation ECE (~0.0000) is in-sample."
+    },
+    "served_phase11_oof_calibrator": {
+      "artifact": "artifacts/models/phase11_independent_calibrator.joblib",
+      "metadata": "artifacts/models/phase11_calibration_metadata.json",
+      "fitting_method": "5-Fold Stratified Out-of-Fold (OOF) cross-fitting strictly on Training Set (N=215,257; 0 val rows, 0 test rows accessed)"
+    }
   },
   "validation_performance": {
     "validation_roc_auc": 0.7909,
@@ -94,13 +104,43 @@
   },
   "final_test_evaluation": {
     "test_sample_size": 46127,
-    "test_roc_auc": 0.789754,
-    "test_pr_auc": 0.279038,
-    "test_brier_score": 0.065953,
-    "test_ece": 0.003879,
-    "test_recall_at_016": 0.431257,
-    "test_precision_at_016": 0.273688,
-    "test_historical_exposure_disclosure": "The test set was previously evaluated in Phase 7 and Phase 8 model comparison tables. This evaluation represents a final locked evaluation on a previously exposed holdout."
+    "test_defaults": 3724,
+    "test_historical_exposure_disclosure": "The test partition (data/splits/test_indices.parquet) was previously evaluated in Phase 7 and Phase 8 model comparison tables. It is a historically accessed holdout, NOT an untouched blind test set.",
+    "uncalibrated_tuned_xgboost": {
+      "artifact": "artifacts/models/phase8_best_xgboost.joblib",
+      "source": "reports/model_comparison.csv (rows 6-10); reproduced identically in paper/final/repro/frozen_model_rescoring.json",
+      "roc_auc": 0.789754,
+      "pr_auc": 0.279038,
+      "brier_score": 0.065953,
+      "log_loss": 0.23669,
+      "ece": 0.003879,
+      "recall_at_016": 0.434748,
+      "precision_at_016": 0.269743
+    },
+    "phase8_val_fit_isotonic_legacy": {
+      "artifact": "artifacts/models/phase8_calibrated_model.joblib",
+      "source": "reports/model_comparison.csv (rows 11-13, locked Phase 8/11 CSV)",
+      "roc_auc": 0.788284,
+      "pr_auc": 0.269181,
+      "brier_score": 0.066068,
+      "log_loss": 0.238657,
+      "ece": 0.004524,
+      "recall_at_016": 0.431257,
+      "precision_at_016": 0.273688,
+      "tie_handling_rescore_note": "Re-scoring yields ROC-AUC 0.788386, PR-AUC 0.271461, ECE 0.004398 due to step-function tie handling; Brier, log loss, and confusion counts (1606/4262/38141/2118) match identically (see D12)."
+    },
+    "phase11_oof_isotonic_served_rescored": {
+      "artifact": "artifacts/models/phase8_best_xgboost.joblib + artifacts/models/phase11_independent_calibrator.joblib",
+      "source": "paper/final/repro/frozen_model_rescoring.json (post-Phase 11 re-scoring; NOT in locked reports/model_comparison.csv)",
+      "roc_auc": 0.789643,
+      "pr_auc": 0.273424,
+      "brier_score": 0.065942,
+      "log_loss": 0.236661,
+      "ece": 0.00241,
+      "recall_at_016": 0.430451,
+      "precision_at_016": 0.274064
+    },
+    "historical_pre_m8_spliced_note": "Prior to M8, final_test_evaluation mixed uncalibrated roc_auc/pr_auc/brier/ece with Phase 8 val-fit recall/precision. Those values are separated above; full pre-M8 record is documented in reports/implementation/M8_DISCREPANCY_MATRIX.md."
   },
   "risk_band_validation_test": {
     "is_monotonic": true,
@@ -129,6 +169,60 @@
         "defaults": 1150,
         "observed_default_rate": 32.94,
         "mean_predicted_risk": 33.87
+      }
+    ],
+    "model_label": "Legacy Phase 8 Val-Fit Isotonic (phase8_calibrated_model.joblib) on Test (Historical Access)",
+    "source": "reports/frozen_test_evaluation.md & paper/final/repro/frozen_model_rescoring.json (risk_bands.test.tuned_xgb_iso_val_fit)",
+    "phase11_oof_isotonic_validation": [
+      {
+        "band": "LOW",
+        "n": 32537,
+        "share": 0.705378628568951,
+        "defaults": 1141,
+        "default_rate": 0.03506776900144451,
+        "mean_pred": 0.03654502036943621
+      },
+      {
+        "band": "MEDIUM",
+        "n": 10562,
+        "share": 0.228976521343248,
+        "defaults": 1512,
+        "default_rate": 0.14315470554819162,
+        "mean_pred": 0.1464545195897419
+      },
+      {
+        "band": "HIGH",
+        "n": 3028,
+        "share": 0.06564485008780108,
+        "defaults": 1071,
+        "default_rate": 0.3536988110964333,
+        "mean_pred": 0.3467733044083912
+      }
+    ],
+    "phase11_oof_isotonic_test_rescored": [
+      {
+        "band": "LOW",
+        "n": 32759,
+        "share": 0.7101914280139614,
+        "defaults": 1136,
+        "default_rate": 0.03467749320797338,
+        "mean_pred": 0.03640021263851896
+      },
+      {
+        "band": "MEDIUM",
+        "n": 10551,
+        "share": 0.2287380492986754,
+        "defaults": 1590,
+        "default_rate": 0.1506966164344612,
+        "mean_pred": 0.14686575813145064
+      },
+      {
+        "band": "HIGH",
+        "n": 2817,
+        "share": 0.06107052268736315,
+        "defaults": 998,
+        "default_rate": 0.3542776002839901,
+        "mean_pred": 0.3466998020730564
       }
     ]
   },
@@ -174,103 +268,140 @@
     "operating_threshold": 0.16,
     "subgroups_evaluated": [
       {
-        "group": "Overall (Full Population)",
+        "dimension": "Overall",
+        "group": "Full Population",
         "n": 46127,
         "share": 100.0,
+        "defaults": 3724,
         "default_rate": 8.07,
-        "roc_auc": 0.7928,
-        "pr_auc": 0.285,
-        "brier": 0.06517,
-        "ece": 0.0,
-        "recall": 0.464,
-        "precision": 0.2852,
-        "ece_ci": "[0.00000, 0.00376]",
-        "note": "Calibrated in-sample on validation set (exact ECE: 1.35e-7); boundary-reconciled 95% bootstrap CI [0.00000, 0.00376] with raw bootstrap noise floor [0.00101, 0.00376]"
+        "roc_auc": 0.7909,
+        "pr_auc": 0.2853,
+        "brier": 0.065424,
+        "ece": 0.004168,
+        "recall_at_016": 0.4619,
+        "precision_at_016": 0.2851,
+        "roc_auc_ci": "0.7909 [0.7828, 0.7984]",
+        "ece_ci": "0.00417 [0.00232, 0.00680]",
+        "audit_note": "Standard multi-class evaluation."
       },
       {
+        "dimension": "Gender",
         "group": "Female (F)",
         "n": 30268,
         "share": 65.62,
+        "defaults": 2185,
         "default_rate": 7.22,
-        "roc_auc": 0.7985,
-        "pr_auc": 0.2747,
-        "brier": 0.05893,
-        "ece": 0.00193,
-        "recall": 0.4178,
-        "precision": 0.2916
+        "roc_auc": 0.7965,
+        "pr_auc": 0.2757,
+        "brier": 0.059113,
+        "ece": 0.002507,
+        "recall_at_016": 0.416,
+        "precision_at_016": 0.2916,
+        "roc_auc_ci": "0.7965 [0.7870, 0.8061]",
+        "ece_ci": "0.00251 [0.00178, 0.00577]",
+        "audit_note": "Standard multi-class evaluation."
       },
       {
+        "dimension": "Gender",
         "group": "Male (M)",
         "n": 15858,
         "share": 34.38,
+        "defaults": 1539,
         "default_rate": 9.7,
-        "roc_auc": 0.7781,
-        "pr_auc": 0.3,
-        "brier": 0.07706,
-        "ece": 0.00367,
-        "recall": 0.5296,
-        "precision": 0.2784
+        "roc_auc": 0.7763,
+        "pr_auc": 0.2994,
+        "brier": 0.07747,
+        "ece": 0.007752,
+        "recall_at_016": 0.527,
+        "precision_at_016": 0.2783,
+        "roc_auc_ci": "0.7763 [0.7645, 0.7882]",
+        "ece_ci": "0.00775 [0.00514, 0.01271]",
+        "audit_note": "Standard multi-class evaluation."
       },
       {
+        "dimension": "Gender",
         "group": "Unknown / Missing",
         "n": 1,
-        "share": 0.002,
+        "share": 0.0,
+        "defaults": 0,
         "default_rate": 0.0,
         "roc_auc": null,
         "pr_auc": null,
-        "brier": 0.08519,
-        "ece": 0.29187,
-        "recall": null,
-        "precision": 0.0,
-        "note": "Single-class non-default observation; recall and discrimination metrics undefined (NA)"
+        "brier": 0.079497,
+        "ece": 0.281952,
+        "recall_at_016": null,
+        "precision_at_016": 0.0,
+        "roc_auc_ci": null,
+        "ece_ci": "0.28195",
+        "audit_note": "Single-class group (TARGET contains only one class); discrimination and recall undefined."
       },
       {
+        "dimension": "Age Band",
         "group": "Under 25",
         "n": 1838,
         "share": 3.98,
+        "defaults": 228,
         "default_rate": 12.4,
-        "roc_auc": 0.742,
-        "pr_auc": 0.2988,
-        "brier": 0.09811,
-        "ece": 0.012,
-        "recall": 0.5439,
-        "precision": 0.2594
+        "roc_auc": 0.7403,
+        "pr_auc": 0.2984,
+        "brier": 0.098512,
+        "ece": 0.006265,
+        "recall_at_016": 0.5439,
+        "precision_at_016": 0.2594,
+        "roc_auc_ci": "0.7403 [0.7077, 0.7732]",
+        "ece_ci": "0.00627 [0.00753, 0.02466]",
+        "audit_note": "Standard multi-class evaluation."
       },
       {
+        "dimension": "Age Band",
         "group": "25-40",
         "n": 17354,
         "share": 37.62,
+        "defaults": 1734,
         "default_rate": 9.99,
-        "roc_auc": 0.7863,
-        "pr_auc": 0.3181,
-        "brier": 0.07823,
-        "ece": 0.00257,
-        "recall": 0.5277,
-        "precision": 0.2886
+        "roc_auc": 0.784,
+        "pr_auc": 0.3179,
+        "brier": 0.078627,
+        "ece": 0.0043,
+        "recall_at_016": 0.5254,
+        "precision_at_016": 0.2887,
+        "roc_auc_ci": "0.7840 [0.7732, 0.7954]",
+        "ece_ci": "0.00430 [0.00288, 0.00891]",
+        "audit_note": "Standard multi-class evaluation."
       },
       {
+        "dimension": "Age Band",
         "group": "40-55",
         "n": 16636,
         "share": 36.07,
+        "defaults": 1223,
         "default_rate": 7.35,
-        "roc_auc": 0.7967,
-        "pr_auc": 0.2744,
-        "brier": 0.05998,
-        "ece": 0.00264,
-        "recall": 0.4407,
-        "precision": 0.2847
+        "roc_auc": 0.7953,
+        "pr_auc": 0.2753,
+        "brier": 0.060161,
+        "ece": 0.005342,
+        "recall_at_016": 0.4383,
+        "precision_at_016": 0.2847,
+        "roc_auc_ci": "0.7953 [0.7819, 0.8082]",
+        "ece_ci": "0.00534 [0.00283, 0.00955]",
+        "audit_note": "Standard multi-class evaluation."
       },
       {
+        "dimension": "Age Band",
         "group": "55 and above",
         "n": 10299,
         "share": 22.33,
+        "defaults": 539,
         "default_rate": 5.23,
-        "roc_auc": 0.77,
-        "pr_auc": 0.1915,
-        "brier": 0.04565,
-        "ece": 0.00217,
-        "recall": 0.2783,
-        "precision": 0.2896
+        "roc_auc": 0.7682,
+        "pr_auc": 0.192,
+        "brier": 0.045773,
+        "ece": 0.003593,
+        "recall_at_016": 0.2764,
+        "precision_at_016": 0.2893,
+        "roc_auc_ci": "0.7682 [0.7463, 0.7878]",
+        "ece_ci": "0.00359 [0.00210, 0.00833]",
+        "audit_note": "Standard multi-class evaluation."
       }
     ],
     "confidence_intervals": "1,000 percentile bootstrap resamples on validation set (seed 42); boundary-reconciled CIs cataloged in reports/subgroup_analysis.csv",
@@ -280,7 +411,121 @@
     "overall_ece_95_ci": [
       0.00232,
       0.0068
-    ]
+    ],
+    "source": "reports/subgroup_analysis.csv (reproduced to 6 decimals by frozen_model_rescoring.json val/tuned_xgb_iso_oof)",
+    "legacy_phase8_in_sample_archive": {
+      "note": "Prior pre-M8 model_card.json entries matched legacy in-sample Phase 8 val-fit calibrator (phase8_calibrated_model.joblib, calibration_comparison.csv row 4 ROC-AUC 0.792769 / Brier 0.065166). Retained verbatim for provenance.",
+      "subgroups_evaluated": [
+        {
+          "group": "Overall (Full Population)",
+          "n": 46127,
+          "share": 100.0,
+          "default_rate": 8.07,
+          "roc_auc": 0.7928,
+          "pr_auc": 0.285,
+          "brier": 0.06517,
+          "ece": 0.0,
+          "recall": 0.464,
+          "precision": 0.2852,
+          "ece_ci": "[0.00000, 0.00376]",
+          "note": "Calibrated in-sample on validation set (exact ECE: 1.35e-7); boundary-reconciled 95% bootstrap CI [0.00000, 0.00376] with raw bootstrap noise floor [0.00101, 0.00376]"
+        },
+        {
+          "group": "Female (F)",
+          "n": 30268,
+          "share": 65.62,
+          "default_rate": 7.22,
+          "roc_auc": 0.7985,
+          "pr_auc": 0.2747,
+          "brier": 0.05893,
+          "ece": 0.00193,
+          "recall": 0.4178,
+          "precision": 0.2916
+        },
+        {
+          "group": "Male (M)",
+          "n": 15858,
+          "share": 34.38,
+          "default_rate": 9.7,
+          "roc_auc": 0.7781,
+          "pr_auc": 0.3,
+          "brier": 0.07706,
+          "ece": 0.00367,
+          "recall": 0.5296,
+          "precision": 0.2784
+        },
+        {
+          "group": "Unknown / Missing",
+          "n": 1,
+          "share": 0.002,
+          "default_rate": 0.0,
+          "roc_auc": null,
+          "pr_auc": null,
+          "brier": 0.08519,
+          "ece": 0.29187,
+          "recall": null,
+          "precision": 0.0,
+          "note": "Single-class non-default observation; recall and discrimination metrics undefined (NA)"
+        },
+        {
+          "group": "Under 25",
+          "n": 1838,
+          "share": 3.98,
+          "default_rate": 12.4,
+          "roc_auc": 0.742,
+          "pr_auc": 0.2988,
+          "brier": 0.09811,
+          "ece": 0.012,
+          "recall": 0.5439,
+          "precision": 0.2594
+        },
+        {
+          "group": "25-40",
+          "n": 17354,
+          "share": 37.62,
+          "default_rate": 9.99,
+          "roc_auc": 0.7863,
+          "pr_auc": 0.3181,
+          "brier": 0.07823,
+          "ece": 0.00257,
+          "recall": 0.5277,
+          "precision": 0.2886
+        },
+        {
+          "group": "40-55",
+          "n": 16636,
+          "share": 36.07,
+          "default_rate": 7.35,
+          "roc_auc": 0.7967,
+          "pr_auc": 0.2744,
+          "brier": 0.05998,
+          "ece": 0.00264,
+          "recall": 0.4407,
+          "precision": 0.2847
+        },
+        {
+          "group": "55 and above",
+          "n": 10299,
+          "share": 22.33,
+          "default_rate": 5.23,
+          "roc_auc": 0.77,
+          "pr_auc": 0.1915,
+          "brier": 0.04565,
+          "ece": 0.00217,
+          "recall": 0.2783,
+          "precision": 0.2896
+        }
+      ]
+    },
+    "unresolved_experiment_registry_discrepancy": {
+      "source": "reports/experiment_registry.csv row 32 (E7_Subgroup_Audit_Validation)",
+      "recorded_values": {
+        "roc_auc": 0.7915,
+        "pr_auc": 0.2831,
+        "brier_score": 0.0658
+      },
+      "status": "UNRESOLVED \u2014 matches none of the three tuned validation prediction vectors (0.791118, 0.792719, 0.790945); retained verbatim in CSV."
+    }
   },
   "governance_and_intended_use": {
     "intended_use": "Credit default risk scoring and risk-tiered underwriting triaging for retail personal loans.",
@@ -297,5 +542,24 @@
   },
   "test_evaluation_sequencing_disclosure": {
     "execution_note": "Frozen test batch evaluation was executed during the Phase 11 validation session. E5 stability retraining operated strictly on training and validation partitions without test set influence, ensuring zero data leakage."
+  },
+  "sensitive_features_disclosure": {
+    "active_sensitive_features": [
+      "CODE_GENDER",
+      "DAYS_BIRTH"
+    ],
+    "status": "ACTIVE_IN_FROZEN_MODEL",
+    "note": "Both CODE_GENDER (rank #2 by mean |SHAP| on validation and full test split) and DAYS_BIRTH are active inputs in the frozen 256-feature XGBoost model. No demographic exclusion, fairness mitigation, or fairness certification is claimed. See /fairness-audit and reports/subgroup_analysis.csv for exploratory subgroup results."
+  },
+  "reconciliation_metadata": {
+    "milestone": "M8",
+    "reconciled_at": "2026-12-20",
+    "reports": [
+      "reports/implementation/M8_DISCREPANCY_MATRIX.md",
+      "reports/implementation/M8_REPORT_TRACEABILITY.md",
+      "reports/implementation/M8_RECONCILIATION_REPORT.md"
+    ],
+    "mirror_path": "models/model_card.json",
+    "note": "Project identification repository path retained untouched for historical provenance; redacted dynamically by GET /api/model/card."
   }
 }
