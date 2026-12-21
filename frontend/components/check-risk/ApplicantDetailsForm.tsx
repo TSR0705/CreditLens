@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Briefcase, Calendar, ChevronDown, Coins, Play, RefreshCw, User } from "lucide-react";
+import { Briefcase, Calendar, Coins, Play, RefreshCw, User } from "lucide-react";
 import type { PredictRiskInput } from "@/types";
 
 interface Props {
@@ -126,7 +126,7 @@ export function ApplicantDetailsForm({
               <select
                 value={employmentType}
                 onChange={(e) => setEmploymentType(e.target.value)}
-                className="w-full h-11 pl-10 pr-9 rounded-xl border border-[#D5DDD7] text-[13.5px] font-medium text-[#111613] focus:outline-hidden focus:border-[#158444] focus:ring-1 focus:ring-[#158444] transition-all bg-white appearance-none cursor-pointer"
+                className="w-full h-11 pl-10 pr-3.5 py-0 rounded-xl border border-[#D5DDD7] text-[13.5px] font-medium text-[#111613] leading-[42px] focus:outline-hidden focus:border-[#158444] focus:ring-1 focus:ring-[#158444] transition-all bg-white cursor-pointer"
               >
                 <option value="Salaried">Salaried</option>
                 <option value="Commercial associate">Commercial associate</option>
@@ -134,9 +134,6 @@ export function ApplicantDetailsForm({
                 <option value="Working">Working</option>
                 <option value="Self-employed">Self-employed</option>
               </select>
-              <span className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-[#89938D]">
-                <ChevronDown className="w-4 h-4 stroke-[2.2]" />
-              </span>
             </div>
           </div>
 

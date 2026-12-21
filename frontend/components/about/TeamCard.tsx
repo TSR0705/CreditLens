@@ -13,23 +13,13 @@ const MEMBERS: TeamMember[] = [
   {
     initials: "TS",
     name: "Tanmay Singh",
-    role: "Project Lead & Full-Stack Developer",
-  },
-  {
-    initials: "AM",
-    name: "Ayush Mishra",
-    role: "Data Pipeline & Model Development",
-  },
-  {
-    initials: "RS",
-    name: "Rohit Sharma",
-    role: "Research & Evaluation",
+    role: "Research Paper Author & Team Member",
   },
 ];
 
 export function TeamCard() {
   return (
-    <article className="cl-card p-5 sm:p-6 bg-white flex flex-col justify-between">
+    <article className="cl-card p-5 sm:p-6 bg-white flex flex-col justify-start gap-2">
       {/* Header */}
       <div className="flex items-center gap-2 mb-3">
         <Users className="w-5 h-5 text-[#158444] shrink-0 stroke-[2.2]" />

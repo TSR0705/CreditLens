@@ -7,6 +7,16 @@ import type { RecentPredictionData } from "@/types";
 import { timeAgo } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
+function provenanceBadge(p: RecentPredictionData): { label: string; cls: string; isGenuine: boolean } {
+  if (p.inference_type === "GENUINE_MODEL" && p.sk_id_curr !== null) {
+    return { label: "Model", cls: "bg-[#E0F9E6] text-[#087A43]", isGenuine: true };
+  }
+  if (p.inference_type === "SEEDED_SAMPLE" || p.source === "sample") {
+    return { label: "Sample", cls: "bg-[#F2F4F7] text-[#475467]", isGenuine: false };
+  }
+  return { label: "Heuristic", cls: "bg-[#FEF3C7] text-[#92400E]", isGenuine: false };
+}
+
 export function RecentPredictions({ predictions }: { predictions: RecentPredictionData[] }) {
   return (
     <div className="cl-card bg-white border border-[#E8EDE9] rounded-2xl p-4 sm:p-5 shadow-2xs flex flex-col flex-1 justify-between">
@@ -21,9 +31,9 @@ export function RecentPredictions({ predictions }: { predictions: RecentPredicti
           </h3>
         </div>
         <Link
-          href="/understand-results"
+          href="/prediction-history"
           className="inline-flex items-center justify-center bg-white border border-[#D0D5DD] hover:bg-[#F9FAFB] hover:border-[#98A2B3] text-[#344054] text-[11px] font-semibold px-2.5 py-0.5 rounded-full transition-colors whitespace-nowrap shrink-0 shadow-2xs"
-          title="Explore full explainability and prediction history"
+          title="View full prediction history & provenance"
         >
           View All
         </Link>
@@ -49,14 +59,14 @@ export function RecentPredictions({ predictions }: { predictions: RecentPredicti
       ) : (
         <ul className="divide-y divide-[#F4F6F4] flex-1 flex flex-col justify-between pt-1">
           {predictions.slice(0, 5).map((p) => {
-            const isGenuine =
-              p.inference_type === "GENUINE_MODEL" ||
-              p.source === "search" ||
-              p.sk_id_curr !== null;
-
+            const prov = provenanceBadge(p);
             const isLow = p.risk_tier.toLowerCase().includes("low");
             const isMedium = p.risk_tier.toLowerCase().includes("med");
             const isHigh = p.risk_tier.toLowerCase().includes("high");
+            const targetHref =
+              prov.isGenuine && p.sk_id_curr !== null
+                ? `/understand-results?id=${p.sk_id_curr}`
+                : "/check-risk";
 
             return (
               <li
@@ -79,19 +89,26 @@ export function RecentPredictions({ predictions }: { predictions: RecentPredicti
 
                   <div className="min-w-0 leading-tight">
                     <Link
-                      href={`/check-risk?id=${p.sk_id_curr ?? ""}`}
+                      href={targetHref}
                       className="text-[12px] font-bold text-[#101828] hover:text-[#087A43] whitespace-nowrap block truncate transition-colors"
                       title={
-                        isGenuine
+                        prov.isGenuine
                           ? `Applicant ${p.applicant_id} — Genuine 256-Feature XGBoost Model`
-                          : `Applicant ${p.applicant_id} — Illustrative Heuristic Estimate`
+                          : prov.label === "Sample"
+                          ? `Applicant ${p.applicant_id} — Historical Seeded Sample (not live model output)`
+                          : `Applicant ${p.applicant_id} — Illustrative 6-Input Heuristic Estimate`
                       }
                     >
                       {p.applicant_id}
                     </Link>
-                    <span className="text-[10px] text-[#89938D] whitespace-nowrap block truncate mt-0.5">
-                      {timeAgo(p.scored_at)}
-                    </span>
+                    <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
+                      <span className="text-[10px] text-[#89938D] whitespace-nowrap truncate">
+                        {timeAgo(p.scored_at)}
+                      </span>
+                      <span className={cn("text-[9px] font-semibold px-1.5 py-[1px] rounded whitespace-nowrap shrink-0", prov.cls)}>
+                        {prov.label}
+                      </span>
+                    </div>
                   </div>
                 </div>
 

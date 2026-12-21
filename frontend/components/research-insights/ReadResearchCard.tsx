@@ -27,22 +27,22 @@ const DOCS: DocItem[] = [
     badgeText: "IEEE Transactions / Research Paper",
     pages: 14,
     abstract:
-      "This study presents CreditLens, an explainable loan default prediction framework using Apache Spark distributed data engineering and an isotonic-calibrated XGBoost classifier evaluated across 307,511 loan applications. On the independent Phase 11 out-of-sample benchmark (N=46,127), the model achieved ROC-AUC 0.7909, PR-AUC 0.2853, Brier Score 0.0654, and Expected Calibration Error (ECE) 0.0042, while TreeSHAP attribution uncovered loan amount and applicant age as dominant structural determinants of credit default.",
+      "This study presents CreditLens, an explainable loan default prediction framework using Apache Spark local[*] data engineering and an isotonic-calibrated XGBoost classifier evaluated across 307,511 labelled loan applications (256 engineered features). On the validation split (N=46,127), the Phase 11 OOF calibrated model achieved ROC-AUC 0.7909, PR-AUC 0.2853, Brier Score 0.0654, and ECE 0.0042. Global TreeSHAP attribution identifies APP_EXT_SOURCES_MEAN and CODE_GENDER as the top two predictive drivers.",
     sections: [
       {
         heading: "1. Problem Formulation & Big Data Pipeline",
         content:
-          "Retail credit assessment faces severe class imbalance (8.07% baseline default rate) and high dimensional tabular data. An Apache Spark Medallion pipeline (Bronze → Silver → Gold) processed 58.5M relational entries into 240 engineered behavioral and domain features with strict leakage prevention.",
+          "Retail credit assessment faces class imbalance (8.07% default rate) and multi-table relational data. An Apache Spark local[*] Medallion pipeline (Bronze → Silver → Gold) processed 58,489,893 relational rows across 8 tables into 256 engineered features (240 numeric, 16 categorical) with zero row explosion across all 10 joins.",
       },
       {
         heading: "2. Calibration & Monotonicity Protocol",
         content:
-          "Standard gradient boosted trees output uncalibrated margins. An independent 5-fold cross-validated isotonic calibrator was fitted strictly on training out-of-fold predictions. Empirical testing verified monotonic risk separation: Low (<10%), Medium (10–30%), and High (>30%).",
+          "A 5-fold stratified out-of-fold isotonic calibrator was fitted strictly on training predictions (zero validation/test leakage). Frozen risk bands [0.00, 0.09), [0.09, 0.25), and [0.25, 1.00] exhibit strictly monotonic observed default rates on both validation and test partitions.",
       },
       {
         heading: "3. Explainability & Subgroup Robustness",
         content:
-          "TreeSHAP stability experiments (E5) demonstrated high top-10 feature ranking agreement (Kendall's tau > 0.88) across bootstrap retraining iterations. Demographic audits (E7) confirmed calibration consistency across sex and age cohorts.",
+          "TreeSHAP stability experiments (E5, 15 retrains, N=5,000) measured Kendall's tau = 0.7182 (86.29% top-10 overlap) for standard XGBoost versus 0.4845 for SMOTE XGBoost. Exploratory demographic audits (E7) report validation metrics with 95% bootstrap CIs and do not constitute fairness certification.",
       },
     ],
   },
@@ -66,7 +66,7 @@ const DOCS: DocItem[] = [
       {
         heading: "2. Machine Learning Model Suite",
         content:
-          "Benchmarked 4 primary algorithms: Logistic Regression (ROC-AUC 0.7482), Random Forest (0.7796), LightGBM (0.7881), and XGBoost (0.7909). Hyperparameter grid search tuned subsample ratio, learning rate, and tree depth.",
+          "Benchmarked 4 algorithms on Test (Historical Access, reports/model_comparison.csv): Logistic Regression (ROC-AUC 0.7773), Random Forest (0.7454), LightGBM (0.7877), XGBoost Phase 7 (0.7893), and Phase 8 Calibrated XGBoost (0.7883; Phase 11 OOF re-scored: 0.7896).",
       },
       {
         heading: "3. API & Dashboard Integration",

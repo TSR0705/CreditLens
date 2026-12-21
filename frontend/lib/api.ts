@@ -12,8 +12,23 @@ import type {
   RecentPredictionData,
 } from "@/types";
 
-export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://localhost:8000";
+const _rawEnvApiUrl =
+  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ||
+  process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") ||
+  "";
+
+export const API_BASE_URL = _rawEnvApiUrl || "http://localhost:8000";
+
+if (
+  typeof window !== "undefined" &&
+  !_rawEnvApiUrl &&
+  window.location.hostname !== "localhost" &&
+  window.location.hostname !== "127.0.0.1"
+) {
+  console.error(
+    "[CreditLens] NEXT_PUBLIC_API_URL is not configured for this production host; requests will fail until set.",
+  );
+}
 
 export class ApiError extends Error {
   status: number;
@@ -95,6 +110,94 @@ export function predictLoanRisk(input: import("@/types").PredictRiskInput) {
 
 export function fetchExampleApplicant() {
   return getJson<import("@/types").PredictRiskInput>("/api/applicants/example");
+}
+
+export function fetchResearchMetrics() {
+  return getJson<import("@/types").ResearchMetricsData>("/api/research/metrics");
+}
+
+export function fetchModelCurves(partition: "val" | "test" = "val", modelKey = "tuned_xgb_iso_oof") {
+  return getJson<import("@/types").ModelCurvesData>(
+    `/api/model/curves?partition=${encodeURIComponent(partition)}&model_key=${encodeURIComponent(modelKey)}`,
+  );
+}
+
+// ------------------------------------------------------------------ Milestone 2 Artifact APIs
+export function fetchDecisionCurves(costRatio?: string) {
+  const qs = costRatio ? `?cost_ratio=${encodeURIComponent(costRatio)}` : "";
+  return getJson<import("@/types").DecisionCurvesData>(`/api/research/decision-curves${qs}`);
+}
+
+export function fetchExperiments(params?: {
+  experiment_name?: string;
+  model_name?: string;
+  status?: string;
+  limit?: number;
+  offset?: number;
+}) {
+  const sp = new URLSearchParams();
+  if (params?.experiment_name) sp.set("experiment_name", params.experiment_name);
+  if (params?.model_name) sp.set("model_name", params.model_name);
+  if (params?.status) sp.set("status", params.status);
+  if (params?.limit != null) sp.set("limit", String(params.limit));
+  if (params?.offset != null) sp.set("offset", String(params.offset));
+  const qs = sp.toString();
+  return getJson<import("@/types").ExperimentsData>(`/api/research/experiments${qs ? `?${qs}` : ""}`);
+}
+
+export function fetchSubgroups(dimension?: string) {
+  const qs = dimension ? `?dimension=${encodeURIComponent(dimension)}` : "";
+  return getJson<import("@/types").SubgroupsData>(`/api/research/subgroups${qs}`);
+}
+
+export function fetchPipelineMetrics() {
+  return getJson<import("@/types").PipelineMetricsData>("/api/data/pipeline-metrics");
+}
+
+export function fetchFeatureDictionary(params?: {
+  q?: string;
+  feature_family?: string;
+  source_table?: string;
+  data_type?: string;
+  limit?: number;
+  offset?: number;
+}) {
+  const sp = new URLSearchParams();
+  if (params?.q) sp.set("q", params.q);
+  if (params?.feature_family) sp.set("feature_family", params.feature_family);
+  if (params?.source_table) sp.set("source_table", params.source_table);
+  if (params?.data_type) sp.set("data_type", params.data_type);
+  if (params?.limit != null) sp.set("limit", String(params.limit));
+  if (params?.offset != null) sp.set("offset", String(params.offset));
+  const qs = sp.toString();
+  return getJson<import("@/types").FeatureDictionaryData>(`/api/data/dictionary${qs ? `?${qs}` : ""}`);
+}
+
+export function fetchPredictionHistory(params?: {
+  limit?: number;
+  offset?: number;
+  inference_type?: string;
+  risk_tier?: string;
+  q?: string;
+}) {
+  const sp = new URLSearchParams();
+  if (params?.limit != null) sp.set("limit", String(params.limit));
+  if (params?.offset != null) sp.set("offset", String(params.offset));
+  if (params?.inference_type) sp.set("inference_type", params.inference_type);
+  if (params?.risk_tier) sp.set("risk_tier", params.risk_tier);
+  if (params?.q) sp.set("q", params.q);
+  const qs = sp.toString();
+  return getJson<import("@/types").PredictionHistoryData>(`/api/predictions/history${qs ? `?${qs}` : ""}`);
+}
+
+export function fetchCalibrationBins(partition: "val" | "test" = "val", modelKey = "tuned_xgb_iso_oof") {
+  return getJson<import("@/types").CalibrationBinsData>(
+    `/api/model/calibration-bins?partition=${encodeURIComponent(partition)}&model_key=${encodeURIComponent(modelKey)}`,
+  );
+}
+
+export function fetchModelCard() {
+  return getJson<import("@/types").ModelCardData>("/api/model/card");
 }
 
 export function apiDocsUrl() {

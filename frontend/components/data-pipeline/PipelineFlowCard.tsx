@@ -22,12 +22,12 @@ interface PipelineStep {
 const STEPS: PipelineStep[] = [
   {
     name: "Data Source",
-    description: "Home Credit Dataset (300K+ records)",
+    description: "Home Credit CSVs (8 tables, 58.5M rows)",
     icon: Database,
   },
   {
     name: "Ingestion",
-    description: "Load data using Apache Spark",
+    description: "Bronze Parquet via Spark local[*]",
     icon: Cog,
   },
   {

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { NAV_ITEMS, SECONDARY_NAV, type NavItem } from "./nav";
+import { NAV_ITEMS, SUPPORTING_NAV, SECONDARY_NAV, type NavItem } from "./nav";
 import { BrandMark } from "./BrandMark";
 
 function NavLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
@@ -17,14 +17,14 @@ function NavLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void 
       onClick={onNavigate}
       aria-current={isActive ? "page" : undefined}
       className={cn(
-        "flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[13px] font-medium transition-all",
+        "flex items-center gap-3 px-3.5 py-2 rounded-xl text-[12.5px] font-medium transition-all",
         isActive
           ? "bg-[#E0F9E6] text-[#087A43] font-bold shadow-2xs"
           : "text-[#555E57] hover:bg-[#F2F4F2] hover:text-[#111613]",
       )}
     >
-      <Icon className={cn("w-4 h-4 stroke-[2.2]", isActive ? "text-[#087A43]" : "text-[#89938D]")} />
-      <span>{item.name}</span>
+      <Icon className={cn("w-4 h-4 stroke-[2.2] shrink-0", isActive ? "text-[#087A43]" : "text-[#89938D]")} />
+      <span className="truncate">{item.name}</span>
     </Link>
   );
 }
@@ -34,16 +34,25 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="flex flex-col justify-between h-full p-4">
       <div>
-        <div className="mb-6">
+        <div className="mb-4">
           <BrandMark />
         </div>
-        <nav className="space-y-1" aria-label="Primary">
+        <nav className="space-y-0.5" aria-label="Primary">
           {NAV_ITEMS.map((item) => (
             <NavLink key={item.href} item={item} onNavigate={onNavigate} />
           ))}
         </nav>
-        <div className="my-5 border-t border-line" />
-        <nav className="space-y-1" aria-label="Secondary">
+        <div className="my-3.5 border-t border-line" />
+        <p className="px-3.5 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-[#89938D]">
+          Evidence &amp; Audit
+        </p>
+        <nav className="space-y-0.5" aria-label="Evidence and Audit">
+          {SUPPORTING_NAV.map((item) => (
+            <NavLink key={item.href} item={item} onNavigate={onNavigate} />
+          ))}
+        </nav>
+        <div className="my-3.5 border-t border-line" />
+        <nav className="space-y-0.5" aria-label="Secondary">
           {SECONDARY_NAV.map((item) => (
             <NavLink key={item.href} item={item} onNavigate={onNavigate} />
           ))}

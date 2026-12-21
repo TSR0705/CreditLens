@@ -2,8 +2,8 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Bell, ChevronDown, HelpCircle, Loader2, Menu, Search, Sparkles } from "lucide-react";
-import { apiDocsUrl, ApiError, fetchRecentPredictions, scoreApplicant, searchApplicants } from "@/lib/api";
+import { Bell, ChevronDown, HelpCircle, Loader2, Menu, Search, Sparkles, UserRound } from "lucide-react";
+import { apiDocsUrl, ApiError, fetchPredictionHistory, scoreApplicant, searchApplicants } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { ApplicantScore, ApplicantSearchHit, RecentPredictionData } from "@/types";
@@ -13,8 +13,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { SidebarNav } from "./SidebarNav";
 
-const USER_NAME = process.env.NEXT_PUBLIC_USER_NAME || "Rahul Sharma";
-const USER_ROLE = process.env.NEXT_PUBLIC_USER_ROLE || "Student";
+const USER_NAME = process.env.NEXT_PUBLIC_USER_NAME || "Guest User";
+const USER_ROLE = process.env.NEXT_PUBLIC_USER_ROLE || "Research Viewer";
 
 const TIER_LABEL: Record<string, string> = { LOW: "Low Risk", MEDIUM: "Medium Risk", HIGH: "High Risk" };
 
@@ -78,6 +78,9 @@ function ApplicantSearch() {
     try {
       const result = await scoreApplicant(hit.sk_id_curr);
       setScored((s) => ({ ...s, [hit.sk_id_curr]: result }));
+      if (typeof window !== "undefined") {
+        sessionStorage.setItem("creditlens_current_prediction", JSON.stringify(result));
+      }
     } catch (err) {
       setScored((s) => {
         const next = { ...s };
@@ -144,17 +147,26 @@ function ApplicantSearch() {
             const s = scored[hit.sk_id_curr];
             return (
               <div key={hit.sk_id_curr} role="option" aria-selected={false} className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl hover:bg-mint-soft/60">
-                <div className="min-w-0">
+                <Link
+                  href={`/understand-results?id=${hit.sk_id_curr}`}
+                  onClick={() => setOpen(false)}
+                  className="min-w-0 flex-1 hover:text-forest transition-colors"
+                >
                   <p className="text-xs font-bold text-ink">{hit.applicant_id}</p>
                   <p className="text-[10.5px] text-ink-faint">{hit.source === "labelled" ? "Labelled application" : "Inference-only application"}</p>
-                </div>
+                </Link>
                 {s === "loading" ? (
                   <Loader2 className="w-4 h-4 animate-spin text-forest" />
                 ) : s ? (
-                  <div className="flex items-center gap-2">
+                  <Link
+                    href={`/understand-results?id=${hit.sk_id_curr}`}
+                    onClick={() => setOpen(false)}
+                    className="flex items-center gap-2"
+                    title="Open full prediction and TreeSHAP explanation"
+                  >
                     <Badge tone={riskTone(TIER_LABEL[s.risk_tier] ?? s.risk_tier)}>{TIER_LABEL[s.risk_tier] ?? s.risk_tier}</Badge>
                     <span className="text-xs font-bold text-ink tabular-nums">{s.default_percentage.toFixed(1)}%</span>
-                  </div>
+                  </Link>
                 ) : (
                   <Button size="sm" variant="pill" onClick={() => score(hit)}>
                     <Sparkles className="w-3 h-3" /> Score
@@ -172,14 +184,16 @@ function ApplicantSearch() {
 /* ------------------------------------------------------------------ notifications */
 function Notifications() {
   const [items, setItems] = useState<RecentPredictionData[] | null>(null);
+  const [totalLogged, setTotalLogged] = useState<number | null>(null);
   const [fresh, setFresh] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
-    fetchRecentPredictions(5)
-      .then((d) => {
-        setItems(d);
-        setFresh(d.some((p) => Date.now() - new Date(p.scored_at).getTime() < 24 * 3600 * 1000));
+    fetchPredictionHistory({ limit: 5 })
+      .then((res) => {
+        setItems(res.items);
+        setTotalLogged(res.total);
+        setFresh(res.items.some((p) => Date.now() - new Date(p.scored_at).getTime() < 24 * 3600 * 1000));
         setError(null);
       })
       .catch((err) => setError(err instanceof ApiError ? err.message : "Unavailable"));
@@ -198,24 +212,33 @@ function Notifications() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-80">
-        <DropdownMenuLabel>Latest model predictions</DropdownMenuLabel>
+        <DropdownMenuLabel>
+          Latest logged predictions{totalLogged != null ? ` (${totalLogged})` : ""}
+        </DropdownMenuLabel>
         {error && <p className="px-3 py-2 text-xs text-danger">{error}</p>}
         {items && items.length === 0 && <p className="px-3 py-2 text-xs text-ink-muted">No predictions logged yet.</p>}
-        {(items ?? []).map((p) => (
-          <DropdownMenuItem key={`${p.applicant_id}-${p.scored_at}`} className="justify-between">
-            <span className="flex flex-col">
-              <span className="font-bold text-ink">{p.applicant_id}</span>
-              <span className="text-[10.5px] text-ink-faint">{timeAgo(p.scored_at)}</span>
-            </span>
-            <span className="flex items-center gap-2">
-              <Badge tone={riskTone(p.risk_tier)}>{p.risk_tier}</Badge>
-              <span className="tabular-nums font-bold">{p.probability_percent}</span>
-            </span>
-          </DropdownMenuItem>
-        ))}
+        {(items ?? []).map((p) => {
+          const isGenuine = p.inference_type === "GENUINE_MODEL" && p.sk_id_curr !== null;
+          const href = isGenuine ? `/understand-results?id=${p.sk_id_curr}` : "/check-risk";
+          const tag = p.inference_type === "GENUINE_MODEL" ? "Model" : p.inference_type === "SEEDED_SAMPLE" ? "Sample" : "Heuristic";
+          return (
+            <DropdownMenuItem key={`${p.applicant_id}-${p.scored_at}`} asChild>
+              <Link href={href} className="justify-between w-full">
+                <span className="flex flex-col">
+                  <span className="font-bold text-ink">{p.applicant_id}</span>
+                  <span className="text-[10.5px] text-ink-faint">{timeAgo(p.scored_at)} · {tag}</span>
+                </span>
+                <span className="flex items-center gap-2">
+                  <Badge tone={riskTone(p.risk_tier)}>{p.risk_tier}</Badge>
+                  <span className="tabular-nums font-bold">{p.probability_percent}</span>
+                </span>
+              </Link>
+            </DropdownMenuItem>
+          );
+        })}
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
-          <Link href="/understand-results">View all predictions</Link>
+          <Link href="/understand-results">Open explainability view</Link>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -225,9 +248,8 @@ function Notifications() {
 /* ------------------------------------------------------------------ profile */
 function Avatar() {
   return (
-    <div className="w-9 h-9 rounded-full overflow-hidden border border-[#D5DDD7] flex items-center justify-center shadow-2xs shrink-0">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/avatar_rahul.png" alt="Rahul Sharma" className="w-full h-full object-cover" />
+    <div className="w-9 h-9 rounded-full overflow-hidden border border-[#D5DDD7] bg-[#EAF5EE] text-[#158444] flex items-center justify-center shadow-2xs shrink-0">
+      <UserRound className="w-4 h-4 stroke-[2.2]" aria-hidden="true" />
     </div>
   );
 }

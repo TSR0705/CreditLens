@@ -12,37 +12,37 @@ interface TechItem {
 const TECH_ITEMS: TechItem[] = [
   {
     category: "Data Processing",
-    technologies: "Apache Spark",
+    technologies: "Apache Spark 3.5 (local[*])",
     iconType: "spark",
   },
   {
     category: "Machine Learning",
-    technologies: "Python • scikit-learn • XGBoost",
+    technologies: "Python • scikit-learn • XGBoost • LightGBM",
     iconType: "python",
   },
   {
     category: "Explainability",
-    technologies: "SHAP",
+    technologies: "SHAP (TreeExplainer)",
     iconType: "shap",
   },
   {
     category: "Backend",
-    technologies: "Node.js • Express",
+    technologies: "FastAPI • Uvicorn (Python)",
     iconType: "node",
   },
   {
     category: "Frontend",
-    technologies: "React (Vite) • Tailwind CSS",
+    technologies: "Next.js • TypeScript • Tailwind CSS",
     iconType: "react",
   },
   {
-    category: "Database / Storage",
-    technologies: "MongoDB",
+    category: "Storage / Artifacts",
+    technologies: "Parquet • Joblib • JSONL (no DB)",
     iconType: "mongo",
   },
   {
     category: "Deployment",
-    technologies: "Docker • Vercel",
+    technologies: "Docker (local tested) • Cloud-ready",
     iconType: "docker",
   },
 ];
@@ -128,7 +128,7 @@ export function TechStackCard() {
         {TECH_ITEMS.map((item) => (
           <div
             key={item.category}
-            className="flex items-center justify-between gap-2 py-0.5"
+            className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 py-0.5"
           >
             {/* Category Pill */}
             <span className="px-2.5 py-0.5 rounded-full bg-[#EAF5EE] text-[#158444] text-[11px] font-semibold whitespace-nowrap shrink-0">
@@ -138,7 +138,7 @@ export function TechStackCard() {
             {/* Tech Logo & Name */}
             <div className="flex items-center gap-1.5 text-right min-w-0">
               <TechLogo type={item.iconType} />
-              <span className="text-[12px] font-medium text-[#111613] truncate">
+              <span className="text-[11.5px] font-medium text-[#111613] leading-tight">
                 {item.technologies}
               </span>
             </div>

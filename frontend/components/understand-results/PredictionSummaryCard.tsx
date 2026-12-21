@@ -83,37 +83,39 @@ export function PredictionSummaryCard({
       </div>
 
       {/* Bottom 3 Summary Tiles */}
-      <div className="flex flex-col sm:flex-row items-stretch gap-2.5 shrink-0 pt-1">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 shrink-0 pt-1">
         {/* Risk Category */}
-        <div className="flex-[1] min-w-0 bg-[#F8FAF8] border border-[#EEF2EE] rounded-2xl p-3 flex items-center gap-2.5">
+        <div className="min-w-0 bg-[#F8FAF8] border border-[#EEF2EE] rounded-2xl p-3 flex items-center gap-2.5">
           <span className="w-8 h-8 rounded-full bg-[#EAF5EE] text-[#158444] flex items-center justify-center shrink-0">
             <Layers className="w-4 h-4 stroke-[2]" />
           </span>
           <div className="min-w-0">
-            <p className="text-[10.5px] text-[#89938D] font-medium leading-none">Risk Category</p>
-            <p className="text-[13.5px] font-bold text-[#111613] mt-1 truncate">{riskCategory}</p>
+            <p className="text-[10.5px] text-[#89938D] font-medium leading-tight">Risk Category</p>
+            <p className="text-[13px] font-bold text-[#111613] mt-0.5 leading-snug break-words">{riskCategory}</p>
           </div>
         </div>
 
         {/* Confidence */}
-        <div className="flex-[1] min-w-0 bg-[#F8FAF8] border border-[#EEF2EE] rounded-2xl p-3 flex items-center gap-2.5">
+        <div className="min-w-0 bg-[#F8FAF8] border border-[#EEF2EE] rounded-2xl p-3 flex items-center gap-2.5">
           <span className="w-8 h-8 rounded-full bg-[#EAF5EE] text-[#158444] flex items-center justify-center shrink-0">
             <ShieldCheck className="w-4 h-4 stroke-[2]" />
           </span>
           <div className="min-w-0">
-            <p className="text-[10.5px] text-[#89938D] font-medium leading-none">Confidence</p>
-            <p className="text-[13.5px] font-bold text-[#111613] mt-1 truncate">{confidence}</p>
+            <p className="text-[10.5px] text-[#89938D] font-medium leading-tight">Confidence</p>
+            <p className="text-[12.5px] font-bold text-[#111613] mt-0.5 leading-snug break-words">{confidence}</p>
           </div>
         </div>
 
         {/* Model Used */}
-        <div className="flex-[1.35] min-w-0 bg-[#F8FAF8] border border-[#EEF2EE] rounded-2xl p-3 flex items-center gap-2.5">
+        <div className="min-w-0 bg-[#F8FAF8] border border-[#EEF2EE] rounded-2xl p-3 flex items-center gap-2.5">
           <span className="w-8 h-8 rounded-full bg-[#EAF5EE] text-[#158444] flex items-center justify-center shrink-0">
             <GitFork className="w-4 h-4 stroke-[2]" />
           </span>
           <div className="min-w-0">
-            <p className="text-[10.5px] text-[#89938D] font-medium leading-none">Model Used</p>
-            <p className="text-[12.5px] font-bold text-[#111613] mt-1 whitespace-nowrap">{modelUsed}</p>
+            <p className="text-[10.5px] text-[#89938D] font-medium leading-tight">Model Used</p>
+            <p className="text-[11.5px] font-bold text-[#111613] mt-0.5 leading-snug break-words" title={modelUsed}>
+              {modelUsed}
+            </p>
           </div>
         </div>
       </div>

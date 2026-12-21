@@ -2,164 +2,111 @@
 
 import React from "react";
 import { BarChart3 } from "lucide-react";
+import type { Data, Layout } from "plotly.js";
+import { PlotlyChart } from "@/components/charts/PlotlyChart";
 
-export function PrCurveCard({ prAuc = 0.2853 }: { prAuc?: number }) {
-  // SVG Geometry
-  const width = 310;
-  const height = 210;
-  const left = 38;
-  const right = 288;
-  const top = 18;
-  const bottom = 170;
+interface Props {
+  recall: number[];
+  precision: number[];
+  prAuc?: number | null;
+  partitionLabel: string;
+  modelLabel: string;
+  loading?: boolean;
+  error?: string | null;
+}
 
-  const plotW = right - left; // 250
-  const plotH = bottom - top; // 152
+export function PrCurveCard({
+  recall,
+  precision,
+  prAuc,
+  partitionLabel,
+  modelLabel,
+  loading,
+  error,
+}: Props) {
+  const hasCurve = recall.length > 1 && precision.length === recall.length;
 
-  // PR Curve points: [Recall, Precision]
-  const prPoints: [number, number][] = [
-    [0.0, 1.0],
-    [0.02, 0.72],
-    [0.04, 0.58],
-    [0.08, 0.48],
-    [0.15, 0.39],
-    [0.25, 0.35],
-    [0.4, 0.30],
-    [0.6, 0.23],
-    [0.8, 0.16],
-    [1.0, 0.09],
-  ];
+  const data: Data[] = hasCurve
+    ? [
+        {
+          type: "scatter",
+          mode: "lines",
+          x: recall,
+          y: precision,
+          line: { color: "#158444", width: 2.3 },
+          fill: "tozeroy",
+          fillcolor: "rgba(21, 132, 68, 0.10)",
+          name: modelLabel,
+          hovertemplate: "Recall: %{x:.3f}<br>Precision: %{y:.3f}<extra></extra>",
+        },
+        {
+          type: "scatter",
+          mode: "lines",
+          x: [0, 1],
+          y: [0.0807, 0.0807],
+          line: { color: "#98A2B3", width: 1.2, dash: "dash" },
+          hovertemplate: "Base prevalence: 8.07%<extra></extra>",
+          name: "Prevalence",
+        },
+      ]
+    : [];
 
-  function getX(recall: number) {
-    return left + recall * plotW;
-  }
-  function getY(precision: number) {
-    return bottom - precision * plotH;
-  }
-
-  const pathD = prPoints
-    .map((p, i) => `${i === 0 ? "M" : "L"} ${getX(p[0])} ${getY(p[1])}`)
-    .join(" ");
-
-  const areaD = `${pathD} L ${right} ${bottom} L ${left} ${bottom} Z`;
-
-  const ticks = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0];
+  const layout: Partial<Layout> = {
+    margin: { l: 44, r: 14, t: 18, b: 40 },
+    showlegend: false,
+    xaxis: {
+      title: { text: "Recall", font: { size: 10, color: "#555E57" } },
+      range: [0, 1],
+      tickfont: { size: 9.5, color: "#89938D" },
+      gridcolor: "#EEF1EE",
+      fixedrange: true,
+    },
+    yaxis: {
+      title: { text: "Precision", font: { size: 10, color: "#555E57" } },
+      range: [0, 1.02],
+      tickfont: { size: 9.5, color: "#89938D" },
+      gridcolor: "#EEF1EE",
+      fixedrange: true,
+    },
+    hoverlabel: { bgcolor: "#111613", bordercolor: "#111613", font: { color: "#ffffff", size: 11 } },
+  };
 
   return (
     <article className="cl-card p-5 flex flex-col justify-between h-full bg-white">
       <div>
-        {/* Header */}
-        <div className="flex items-start gap-2.5 mb-2">
-          <BarChart3 className="w-5 h-5 text-[#158444] stroke-[2.3] shrink-0 mt-0.5" />
-          <div>
-            <h2 className="text-[16px] font-bold text-[#111613] leading-snug">
-              Precision–Recall Curve
-            </h2>
-            <p className="text-[11.5px] text-[#89938D] mt-0.5">
-              Model performance on the minority (default) class.
-            </p>
+        <div className="flex items-start justify-between gap-2 mb-2">
+          <div className="flex items-start gap-2.5">
+            <BarChart3 className="w-5 h-5 text-[#158444] stroke-[2.3] shrink-0 mt-0.5" />
+            <div>
+              <h2 className="text-[16px] font-bold text-[#111613] leading-snug">
+                Precision–Recall Curve
+              </h2>
+              <p className="text-[11px] text-[#89938D] mt-0.5">{partitionLabel}</p>
+            </div>
           </div>
+          {prAuc != null && (
+            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#EAF5EE] text-[#158444] tabular-nums shrink-0">
+              PR-AUC {prAuc.toFixed(4)}
+            </span>
+          )}
         </div>
-
-        {/* SVG Plot */}
-        <div className="w-full relative mt-3 select-none">
-          <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-auto overflow-visible">
-            <defs>
-              <linearGradient id="prGradient" x1="0%" y1="0%" x2="0%" y2="1">
-                <stop offset="0%" stopColor="#48C774" stopOpacity="0.32" />
-                <stop offset="100%" stopColor="#48C774" stopOpacity="0.03" />
-              </linearGradient>
-            </defs>
-
-            {/* Y-Axis Label */}
-            <text
-              x={-((top + bottom) / 2)}
-              y={10}
-              transform="rotate(-90)"
-              textAnchor="middle"
-              className="text-[9.5px] font-medium fill-[#89938D]"
-            >
-              Precision
-            </text>
-
-            {/* X-Axis Label */}
-            <text
-              x={(left + right) / 2}
-              y={height - 2}
-              textAnchor="middle"
-              className="text-[9.5px] font-medium fill-[#89938D]"
-            >
-              Recall
-            </text>
-
-            {/* Gridlines & Ticks */}
-            {ticks.map((t) => {
-              const y = getY(t);
-              const x = getX(t);
-              return (
-                <g key={t}>
-                  <line
-                    x1={left}
-                    y1={y}
-                    x2={right}
-                    y2={y}
-                    stroke="#EEF2EE"
-                    strokeWidth="1"
-                  />
-                  <text
-                    x={left - 5}
-                    y={y + 3}
-                    textAnchor="end"
-                    className="text-[9px] font-medium fill-[#89938D]"
-                  >
-                    {t.toFixed(1)}
-                  </text>
-                  <text
-                    x={x}
-                    y={bottom + 12}
-                    textAnchor="middle"
-                    className="text-[9px] font-medium fill-[#89938D]"
-                  >
-                    {t.toFixed(1)}
-                  </text>
-                </g>
-              );
-            })}
-
-            {/* Shaded Area under Curve */}
-            <path d={areaD} fill="url(#prGradient)" />
-
-            {/* PR Curve line */}
-            <path
-              d={pathD}
-              fill="none"
-              stroke="#158444"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-
-            {/* PR-AUC Pill Badge */}
-            <g transform={`translate(${right - 106}, ${bottom - 36})`}>
-              <rect
-                width="102"
-                height="24"
-                rx="12"
-                fill="#EAF5EE"
-                stroke="#C6F2D2"
-                strokeWidth="1"
-              />
-              <text
-                x="51"
-                y="16"
-                textAnchor="middle"
-                className="text-[10.5px] font-bold fill-[#158444]"
-              >
-                PR-AUC = {prAuc.toFixed(4)}
-              </text>
-            </g>
-          </svg>
-        </div>
+        {error ? (
+          <div className="h-[205px] flex items-center justify-center text-xs text-danger text-center px-3">
+            {error}
+          </div>
+        ) : hasCurve ? (
+          <div className={loading ? "opacity-60" : ""}>
+            <PlotlyChart data={data} layout={layout} className="w-full h-[205px]" />
+          </div>
+        ) : (
+          <div className="h-[205px] flex items-center justify-center text-xs text-[#89938D]">
+            {loading ? "Loading curve artifact…" : "Curve artifact unavailable."}
+          </div>
+        )}
       </div>
+      <p className="text-[10px] text-[#89938D] mt-1 truncate" title="paper/final/repro/frozen_model_curves.json">
+        Dotted line: 8.07% class prevalence
+      </p>
     </article>
   );
 }

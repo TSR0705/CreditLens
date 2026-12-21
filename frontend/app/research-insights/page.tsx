@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { Loader2 } from "lucide-react";
 import { ResearchTabsRow, type ResearchTabId } from "@/components/research-insights/ResearchTabsRow";
 import { KeyFindingsRow } from "@/components/research-insights/KeyFindingsRow";
 import { ResearchOverviewCard } from "@/components/research-insights/ResearchOverviewCard";
@@ -33,109 +34,236 @@ import { FutureWorkDirectionsGrid } from "@/components/research-insights/future-
 import { RoadmapAndImpactRow } from "@/components/research-insights/future-work/RoadmapAndImpactRow";
 import { FutureWorkTakeawayBanner } from "@/components/research-insights/future-work/FutureWorkTakeawayBanner";
 
+import {
+  ApiError,
+  fetchDecisionCurves,
+  fetchExperiments,
+  fetchModelCurves,
+  fetchProjectOverview,
+  fetchResearchMetrics,
+  fetchSubgroups,
+} from "@/lib/api";
+import type {
+  DecisionCurvesData,
+  ExperimentsData,
+  ModelCurvesData,
+  ProjectOverviewData,
+  ResearchMetricsData,
+  SubgroupsData,
+} from "@/types";
+
 export default function ResearchInsightsPage() {
   const [activeTab, setActiveTab] = useState<ResearchTabId>("overview");
+  const [overview, setOverview] = useState<ProjectOverviewData | null>(null);
+  const [metrics, setMetrics] = useState<ResearchMetricsData | null>(null);
+  const [experiments, setExperiments] = useState<ExperimentsData | null>(null);
+  const [subgroups, setSubgroups] = useState<SubgroupsData | null>(null);
+  const [decisionCurves, setDecisionCurves] = useState<DecisionCurvesData | null>(null);
+  const [rocCurves, setRocCurves] = useState<{ label: string; color: string; data: ModelCurvesData }[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([
+      fetchProjectOverview("age"),
+      fetchResearchMetrics(),
+      fetchExperiments({ limit: 50 }),
+      fetchSubgroups(),
+      fetchDecisionCurves("5:1"),
+      fetchModelCurves("test", "tuned_xgb_iso_oof"),
+      fetchModelCurves("test", "lgbm_baseline"),
+      fetchModelCurves("test", "lr_baseline"),
+    ])
+      .then(([ov, met, exp, sub, dec, cXgb, cLgbm, cLr]) => {
+        if (cancelled) return;
+        setOverview(ov);
+        setMetrics(met);
+        setExperiments(exp);
+        setSubgroups(sub);
+        setDecisionCurves(dec);
+        setRocCurves([
+          { label: "XGBoost (P11 OOF)", color: "#10543A", data: cXgb },
+          { label: "LightGBM (P7)", color: "#34D399", data: cLgbm },
+          { label: "Logistic Reg. (P7)", color: "#64748B", data: cLr },
+        ]);
+        setError(null);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(err instanceof ApiError ? err.message : "Could not load research artifacts.");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
     <div className="space-y-5">
-      {/* Page Title & Subtitle */}
-      <div>
-        <h1 className="text-2xl sm:text-[26px] font-extrabold text-[#111613] tracking-tight">
-          Research Insights
-        </h1>
-        <p className="text-[13px] text-[#555E57] mt-1">
-          Key findings, analysis, and research outcomes from the loan default prediction project.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+        <div>
+          <h1 className="text-2xl sm:text-[26px] font-extrabold text-[#111613] tracking-tight">
+            Research Insights
+          </h1>
+          <p className="text-[13px] text-[#555E57] mt-1">
+            Live research findings, experiments, decision analysis, and subgroup audits backed by committed artifacts.
+          </p>
+        </div>
+        {loading && (
+          <span className="inline-flex items-center gap-1.5 text-xs text-[#555E57]">
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#158444]" /> Loading research APIs…
+          </span>
+        )}
       </div>
 
-      {/* Row 1: 5 Tab Pills */}
+      {error && (
+        <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
+          {error}
+        </div>
+      )}
+
       <ResearchTabsRow activeTab={activeTab} onTabChange={setActiveTab} />
 
-      {/* Tab 1: Overview */}
       {activeTab === "overview" && (
         <div className="space-y-5">
-          {/* Key Findings Highlight Card (Full Width) */}
-          <KeyFindingsRow />
-
-          {/* Research Overview (50%) + Our Contributions (50%) */}
+          <KeyFindingsRow
+            overview={overview}
+            experiments={experiments}
+            decisionCurves={decisionCurves}
+          />
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
             <ResearchOverviewCard />
             <OurContributionsCard />
           </div>
-
-          {/* Model Comparison (50%) + Read Research (50%) */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
-            <ModelComparisonResearchCard />
+            <ModelComparisonResearchCard rows={metrics?.benchmarks ?? []} />
             <ReadResearchCard />
           </div>
         </div>
       )}
 
-      {/* Tab 2: Methodology (Exact match to uploaded design) */}
       {activeTab === "methodology" && (
         <div className="space-y-5">
-          {/* Row 2: Methodology Overview Flowchart Card (Full Width) */}
           <MethodologyOverviewFlowCard />
-
-          {/* Row 3: 3 Cards Across (Modeling Approach, Dataset & Setup, Evaluation Metrics) */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-stretch">
             <ModelingApproachCard />
-            <DatasetSetupCard />
+            <DatasetSetupCard overview={overview} />
             <EvaluationMetricsCard />
           </div>
-
-          {/* Row 4: Key Design Choices (Full Width) */}
           <KeyDesignChoicesCard />
         </div>
       )}
 
-      {/* Tab 3: Findings (Exact match to uploaded design media_1793740660363_26bc6a2e.png) */}
       {activeTab === "findings" && (
         <div className="space-y-5">
-          {/* Row 1: 4 KPI Cards */}
-          <FindingsKpiRow />
-
-          {/* Row 2: Model Comparison (Test Set) + ROC Curve */}
+          <FindingsKpiRow metrics={metrics} overview={overview} />
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
-            <ModelComparisonTestCard />
-            <MultiRocCurveCard />
+            <ModelComparisonTestCard rows={metrics?.benchmarks ?? []} />
+            <MultiRocCurveCard curves={rocCurves} />
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
+            <FeatureImportanceShapCard
+              factors={overview?.top_risk_factors ?? []}
+              sampleSize={overview?.shap_context?.sample_size}
+            />
+            <FindingsKeyInsightsCard
+              metrics={metrics}
+              overview={overview}
+              experiments={experiments}
+              subgroups={subgroups}
+              decisionCurves={decisionCurves}
+            />
           </div>
 
-          {/* Row 3: Feature Importance (SHAP) + Key Findings */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
-            <FeatureImportanceShapCard />
-            <FindingsKeyInsightsCard />
-          </div>
+          {/* Live E4 Decision Optimal Summary */}
+          {decisionCurves && (
+            <article className="cl-card p-5 bg-white">
+              <h2 className="text-[15.5px] font-bold text-[#111613]">
+                E4 Cost-Sensitive Operating Points (Validation Split)
+              </h2>
+              <p className="text-[11px] text-[#89938D] mt-0.5 mb-3">
+                {decisionCurves.cost_assumption_disclosure} {decisionCurves.threshold_convention}
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {Object.entries(decisionCurves.optimal_by_ratio).map(([ratio, row]) => (
+                  <div key={ratio} className="rounded-xl bg-[#F8FAF8] border border-[#EEF2EE] p-3.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-[#158444]">Ratio {ratio}</span>
+                      <span className="text-xs font-extrabold tabular-nums text-[#111613]">τ = {row.threshold.toFixed(2)}</span>
+                    </div>
+                    <p className="text-[11px] text-[#555E57] mt-1.5 tabular-nums">
+                      Recall {(row.recall * 100).toFixed(1)}% · Spec. {(row.specificity * 100).toFixed(1)}% · Cost/app {row.cost_per_applicant.toFixed(4)}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </article>
+          )}
+
+          {/* Live E7 Subgroup Audit Summary */}
+          {subgroups && (
+            <article className="cl-card p-5 bg-white">
+              <h2 className="text-[15.5px] font-bold text-[#111613]">
+                E7 Exploratory Subgroup Audit ({subgroups.evaluation_partition})
+              </h2>
+              <p className="text-[11px] text-[#92400E] bg-[#FEFCE8] border border-[#FEF08A] rounded-lg px-3 py-1.5 mt-2 mb-3">
+                {subgroups.fairness_disclaimer}
+              </p>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-[11.5px]">
+                  <thead>
+                    <tr className="border-b border-[#EEF2EE] text-[11px] font-semibold text-[#555E57]">
+                      <th className="py-2 px-2">Dimension / Group</th>
+                      <th className="py-2 px-2 text-right">N</th>
+                      <th className="py-2 px-2 text-right">Default Rate</th>
+                      <th className="py-2 px-2 text-right">ROC-AUC (95% CI)</th>
+                      <th className="py-2 px-2 text-right">PR-AUC</th>
+                      <th className="py-2 px-2 text-right">ECE</th>
+                      <th className="py-2 px-2 text-right">Flag Rate (τ=0.16)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F2F4F2]">
+                    {subgroups.subgroups.map((s) => (
+                      <tr key={`${s.dimension}-${s.subgroup_name}`} className="hover:bg-[#F8FAF8]">
+                        <td className="py-2 px-2 font-medium text-[#111613]">
+                          {s.subgroup_name}{" "}
+                          <span className="text-[10px] text-[#89938D]">({s.dimension})</span>
+                        </td>
+                        <td className="py-2 px-2 text-right tabular-nums">{s.sample_size.toLocaleString()}</td>
+                        <td className="py-2 px-2 text-right tabular-nums">{s.default_rate.toFixed(2)}%</td>
+                        <td className="py-2 px-2 text-right tabular-nums">{s.roc_auc_ci || "N/A"}</td>
+                        <td className="py-2 px-2 text-right tabular-nums">{s.pr_auc != null ? s.pr_auc.toFixed(4) : "N/A"}</td>
+                        <td className="py-2 px-2 text-right tabular-nums">{s.ece.toFixed(4)}</td>
+                        <td className="py-2 px-2 text-right tabular-nums">
+                          {s.flag_rate_at_016 != null ? `${(s.flag_rate_at_016 * 100).toFixed(1)}%` : "N/A"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </article>
+          )}
         </div>
       )}
 
-      {/* Tab 4: Limitations (Exact match to uploaded design media_1793741273146_a73ff2ec.jpg) */}
       {activeTab === "limitations" && (
         <div className="space-y-5">
-          {/* Row 1: Overview (60%) + In Short (40%) */}
           <LimitationsHeaderRow />
-
-          {/* Rows 2 & 3: 6 Limitation Cards in 3x2 Grid */}
           <LimitationsGrid />
-
-          {/* Row 4: Takeaway Banner (Full Width) */}
           <LimitationsTakeawayBanner />
         </div>
       )}
 
-      {/* Tab 5: Future Work (Exact match to uploaded design media_1793741817703_fad5a67f.jpg) */}
       {activeTab === "future_work" && (
         <div className="space-y-5">
-          {/* Row 1: Overview (60%) + In Short (40%) */}
           <FutureWorkHeaderRow />
-
-          {/* Row 2: Key Future Work Directions (Section Header + 6 Cards) */}
           <FutureWorkDirectionsGrid />
-
-          {/* Row 3: Proposed Roadmap (60%) + Expected Impact (40%) */}
           <RoadmapAndImpactRow />
-
-          {/* Row 4: Takeaway Banner (Full Width) */}
           <FutureWorkTakeawayBanner />
         </div>
       )}

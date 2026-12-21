@@ -10,40 +10,7 @@ export interface MetricItem {
   icon: React.ElementType;
 }
 
-const DEFAULT_METRICS: MetricItem[] = [
-  {
-    name: "ROC-AUC",
-    value: "0.7909",
-    subtext: "Validation split (N=46,127)",
-    icon: Target,
-  },
-  {
-    name: "PR-AUC",
-    value: "0.2853",
-    subtext: "Minority default class",
-    icon: BarChart3,
-  },
-  {
-    name: "Brier Score",
-    value: "0.0654",
-    subtext: "Lower is better",
-    icon: Layers,
-  },
-  {
-    name: "ECE (Calibrated)",
-    value: "0.0042",
-    subtext: "Phase 11 OOF Calibrator",
-    icon: CircleDot,
-  },
-  {
-    name: "Log Loss",
-    value: "0.2353",
-    subtext: "Cross-Entropy (Lower is better)",
-    icon: TrendingDown,
-  },
-];
-
-export function MetricCardsRow({ metrics = DEFAULT_METRICS }: { metrics?: MetricItem[] }) {
+export function MetricCardsRow({ metrics }: { metrics: MetricItem[] }) {
   return (
     <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
       {metrics.map((m) => {
@@ -59,17 +26,23 @@ export function MetricCardsRow({ metrics = DEFAULT_METRICS }: { metrics?: Metric
                 {m.name}
               </span>
             </div>
-            <div>
-              <p className="text-[22px] sm:text-[24px] font-extrabold text-[#111613] tracking-tight tabular-nums leading-none">
-                {m.value}
-              </p>
-              <p className="text-[11px] text-[#555E57] mt-1.5 leading-tight truncate">
-                {m.subtext}
-              </p>
-            </div>
+            <p className="text-[22px] sm:text-[25px] font-extrabold text-[#111613] tracking-tight tabular-nums leading-tight">
+              {m.value}
+            </p>
+            <p className="text-[11px] font-medium text-[#89938D] mt-1 leading-snug">
+              {m.subtext}
+            </p>
           </div>
         );
       })}
     </div>
   );
 }
+
+export const METRIC_ICONS = {
+  roc: Target,
+  pr: BarChart3,
+  brier: Layers,
+  ece: CircleDot,
+  logloss: TrendingDown,
+};

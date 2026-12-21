@@ -6,8 +6,9 @@ import { Database } from "lucide-react";
 export function DatasetCard() {
   const metadata = [
     { label: "Name", value: "Home Credit Default Risk" },
-    { label: "Records", value: "307,511" },
-    { label: "Features", value: "240" },
+    { label: "Labelled Spine", value: "307,511 applicants (8 tables)" },
+    { label: "Total Records", value: "58,489,893 rows (2.68 GB CSV)" },
+    { label: "Model Features", value: "256 (240 numeric, 16 cat.)" },
     { label: "Target", value: "Loan Default (0 = No, 1 = Yes)" },
     { label: "Source", value: "Kaggle (Home Credit)" },
   ];

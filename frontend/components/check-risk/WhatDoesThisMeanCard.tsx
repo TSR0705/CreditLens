@@ -77,10 +77,16 @@ export function WhatDoesThisMeanCard({ result }: Props) {
       {/* Action CTA link to Understand Results */}
       <div className="pt-4 mt-4 border-t border-[#EEF2EE] flex items-center justify-between">
         <span className="text-[11.5px] text-[#89938D]">
-          {result.inference_type === "ILLUSTRATIVE_HEURISTIC" ? "Illustrative heuristic" : "Calibrated model score"}
+          {result.inference_type === "GENUINE_MODEL"
+            ? "Calibrated 256-feature model score"
+            : "Illustrative heuristic (not XGBoost)"}
         </span>
         <Link
-          href="/understand-results"
+          href={
+            result.inference_type === "GENUINE_MODEL" && /^APP-\d+$/.test(result.applicant_id)
+              ? `/understand-results?id=${result.applicant_id.replace("APP-", "")}`
+              : "/understand-results"
+          }
           className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#158444] hover:text-[#0E6030] transition-colors"
         >
           <span>View Detailed Breakdown</span>

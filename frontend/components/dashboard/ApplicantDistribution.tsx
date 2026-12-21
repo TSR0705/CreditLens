@@ -39,25 +39,23 @@ export function ApplicantDistribution({ distribution }: { distribution: Applican
           Applicant Distribution
         </CardTitle>
       </CardHeader>
-      <div className="flex-1 flex flex-col sm:flex-row items-center gap-4 mt-2">
-        <PlotlyChart data={data} layout={layout} className="w-[160px] h-[160px] shrink-0" />
-        <ul className="space-y-3.5 text-[12.5px]">
-          <li className="flex items-start gap-2.5">
-            <span className="w-3.5 h-3.5 rounded-full bg-[#10543A] mt-0.5 shrink-0 shadow-2xs" />
-            <span>
-              <span className="font-bold text-[#111613]">Non-Default</span>
-              <br />
-              <span className="text-[#555E57] font-medium tabular-nums">
+      <div className="flex-1 flex flex-col items-center justify-center gap-3.5 mt-2">
+        <PlotlyChart data={data} layout={layout} className="w-[152px] h-[152px] shrink-0" />
+        <ul className="w-full grid grid-cols-2 gap-2.5 text-[11.5px] pt-1">
+          <li className="flex items-start gap-2 min-w-0">
+            <span className="w-3 h-3 rounded-full bg-[#10543A] mt-0.5 shrink-0 shadow-2xs" />
+            <span className="min-w-0">
+              <span className="font-bold text-[#111613] block leading-tight">Non-Default</span>
+              <span className="text-[#555E57] font-medium tabular-nums block text-[11px] leading-snug">
                 {formatInt(distribution.non_default_count)} ({distribution.non_default_percent.toFixed(1)}%)
               </span>
             </span>
           </li>
-          <li className="flex items-start gap-2.5">
-            <span className="w-3.5 h-3.5 rounded-full bg-[#48C774] mt-0.5 shrink-0 shadow-2xs" />
-            <span>
-              <span className="font-bold text-[#111613]">Default</span>
-              <br />
-              <span className="text-[#555E57] font-medium tabular-nums">
+          <li className="flex items-start gap-2 min-w-0">
+            <span className="w-3 h-3 rounded-full bg-[#48C774] mt-0.5 shrink-0 shadow-2xs" />
+            <span className="min-w-0">
+              <span className="font-bold text-[#111613] block leading-tight">Default</span>
+              <span className="text-[#555E57] font-medium tabular-nums block text-[11px] leading-snug">
                 {formatInt(distribution.default_count)} ({distribution.default_percent.toFixed(1)}%)
               </span>
             </span>
