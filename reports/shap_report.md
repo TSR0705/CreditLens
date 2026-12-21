@@ -59,6 +59,9 @@ The analysis explains:
 
 
 ### Core Drivers of Predicted Default Risk:
+
+> [!NOTE]
+> **M8 Errata (D8):** The bullet list immediately below cites legacy raw column names (`EXT_SOURCE_3/2/1`, `DAYS_BIRTH`, `DAYS_EMPLOYED`, `BURO_DAYS_CREDIT_MAX`) that do **not** match the Top-20 table above (`reports/shap_global_importance.csv`). Refer to the Top-20 CSV table above for canonical ranks: #1 `APP_EXT_SOURCES_MEAN` (`0.4440`), #2 `CODE_GENDER` (`0.1201`), #3 `POS_COMPLETION_RATE_MEAN` (`0.1184`), #4 `APP_PAYMENT_RATE` (`0.1062`), #5 `DERIVED_PAYMENT_DISCIPLINE_SCORE` (`0.1039`).
 1. **`EXT_SOURCE_3`, `EXT_SOURCE_2`, `EXT_SOURCE_1`:** External credit rating bureau indices serve as the dominant global risk predictors. Higher scores strongly decrease log-odds of default.
 2. **`APP_PAYMENT_RATE`:** Debt service burden ratio (`AMT_ANNUITY / AMT_CREDIT`). Higher payment burden significantly increases default hazard.
 3. **`APP_EXT_SOURCES_MEAN` / `MIN`:** Engineered cross-bureau aggregations capture broad institutional consensus regarding creditworthiness.

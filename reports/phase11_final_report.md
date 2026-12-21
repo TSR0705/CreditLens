@@ -8,6 +8,14 @@
 **Phase 11 Fix Commit:** `fix: correct Phase 11 research audit findings`  
 **Phase 11 Target Tag:** `v0.9-research`  
 
+> [!IMPORTANT]
+> **Milestone 8 Errata & Evidence Reconciliation (2026-12-20)**  
+> Original Phase 11 tables below are preserved for historical provenance. Four documented discrepancies were identified during M8 auditing (`reports/implementation/M8_DISCREPANCY_MATRIX.md`):
+> 1. **D2 (§12.1 table vs CSV):** Use `reports/model_comparison.csv` as the locked canonical test CSV (e.g., tuned XGBoost ECE `0.003879`, not `0.0084`; Phase 8 val-fit calibrated ECE `0.004524`, not `0.0041`; specificity at `τ=0.17` is `90.76%`, not `88.08%`).
+> 2. **D3 (§13 risk bands):** §13 counts (`33,830 / 9,681 / 2,616`; defaults sum = `3,518` ≠ `3,724`) are superseded. Verified counts (summing to `3,724` defaults): **Phase 8 Val-Fit Isotonic on Test** = `33,390 / 9,246 / 3,491` (`3.60% < 14.85% < 32.94%`); **Served Phase 11 OOF Isotonic on Test (re-scored)** = `32,759 / 10,551 / 2,817` (`3.47% < 15.07% < 35.43%`).
+> 3. **D7 (§18 pytest count):** Actual `reports/phase11_final_pytest.txt` records **`169 passed, 16 warnings`** (not `165/165`).
+> 4. **D6-SF (§15 line 454 sensitive-feature claim):** **Corrected.** `CODE_GENDER` (rank #2 by mean |SHAP|) and `DAYS_BIRTH` **are active model features** in the frozen 256-feature XGBoost model. No demographic exclusion or fairness certification is claimed.
+
 ---
 
 ## 1. Executive Summary
@@ -451,7 +459,7 @@ The production Model Card has been compiled and saved to:
 - **Model Details:** XGBoost (`XGBClassifier`) with 500 shallow decision trees (`max_depth=3`), conservative learning rate (`0.1`), and post-hoc isotonic calibration.
 - **Input Lineage:** 256 tabular features assembled from application records, external credit bureau histories, previous loans, installments, credit cards, and POS-cash balances.
 - **Decision Architecture:** Cost-optimal threshold $\tau=0.16$ (balanced for a 1:5 false-negative cost penalty) and three-tier risk banding.
-- **Ethical Safeguards:** Protected characteristics (`CODE_GENDER`, age) are excluded from model features; continuous post-deployment monitoring is mandated to detect potential demographic drift.
+- **Ethical Safeguards (M8 Correction — D6-SF):** *Prior wording stating protected characteristics were excluded was inaccurate and is retracted.* Both `CODE_GENDER` and `DAYS_BIRTH` **are active inputs** in the frozen 256-feature XGBoost model. See `reports/subgroup_analysis.csv` and `/fairness-audit` for the exploratory subgroup audit (not fairness certification).
 
 ---
 

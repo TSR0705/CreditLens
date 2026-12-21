@@ -38,9 +38,9 @@
 
 ---
 
-## 3. Risk-Band Validation on Test Partition
+## 3. Risk-Band Validation on Test Partition (Legacy Phase 8 Val-Fit Isotonic)
 
-Applicants were segmented into the three frozen operational risk bands using the calibrated finalist model:
+Applicants were segmented into the three frozen operational risk bands using the **legacy Phase 8 validation-fitted isotonic calibrator** (`phase8_calibrated_model.joblib`; *note: served Phase 11 OOF calibrator re-scored counts are `32,759 / 10,551 / 2,817` — see `paper/final/repro/frozen_model_rescoring.json`*):
 
 | Risk Tier | Score Range | Applicant Count | Population Share (%) | Defaults | Observed Default Rate (%) | Mean Predicted Risk (%) |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -60,4 +60,4 @@ $$\mathbf{3.6% < 14.85% < 32.94%} \implies \text{Strictly Monotonic: } \mathbf{T
 
 1. **Top Ranking Classifier:** The Tuned XGBoost finalist achieves **0.7898 ROC-AUC** and **0.2790 PR-AUC** on the test partition, outperforming baseline Logistic Regression (0.7773 ROC, 0.2517 PR) and Random Forest (0.7454 ROC, 0.2271 PR).
 2. **Impact of Decision Threshold Optimization:** Shifting from naive $	au=0.50$ to cost-sensitive $	au=0.16$ increases test default recall from **4.46% to 43.47%** while maintaining solid precision (**26.97%**).
-3. **Probability Calibration:** The Isotonic Calibrated model achieves a Brier score of **0.0661** and an ECE of **0.0022**, aligning empirical probabilities with default rates across risk tiers.
+3. **Probability Calibration (M8 Errata — D4):** The Phase 8 validation-fitted Isotonic Calibrated model achieves a Brier score of **0.0661** and a locked-CSV ECE of **0.0045** (`0.004524` in `reports/model_comparison.csv`; `0.004398` upon re-scoring due to tie handling — *prior prose typo `0.0022` corrected in M8; served Phase 11 OOF re-scored test ECE is `0.002410`*).
