@@ -1,0 +1,76 @@
+# ==============================================================================
+# CreditLens Production Docker Ignore Rules
+# Strictly excludes raw Big Data files, non-deployed models, dev state,
+# secrets, frontend, research papers/reports binaries, and caches.
+# ==============================================================================
+
+# 1. Raw & Intermediate Datasets (Saves ~3.65 GB)
+data/bronze/
+data/silver/
+data/gold/
+data/clustering/
+dataset/
+
+# 2. Non-deployed baseline / legacy models & training-only artifacts (Saves ~596 MB)
+artifacts/models/random_forest.joblib
+artifacts/models/lightgbm.joblib
+artifacts/models/xgboost.joblib
+artifacts/models/logistic_regression.joblib
+artifacts/models/phase8_calibrated_model.joblib
+artifacts/models/phase11_oof_train_predictions.parquet
+artifacts/explainability/e5_panel_metadata.parquet
+
+# 3. Local dev runtime logs & caches (Container creates fresh empty dirs)
+artifacts/predictions/
+artifacts/dashboard_cache/
+
+# 4. Non-runtime report binaries, figures & implementation notes (~13.5 MB)
+reports/figures/
+reports/implementation/
+reports/*.docx
+
+# 5. Virtual environments & Python bytecode (Saves ~1.35 GB)
+venv/
+.venv/
+env/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.coverage
+htmlcov/
+
+# 6. Frontend Application (Hosted separately on Vercel)
+frontend/
+node_modules/
+.next/
+
+# 7. Secrets, env files, Git, IDE & tests
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.git/
+.gitignore
+.gitattributes
+.vscode/
+.idea/
+.gemini/
+tests/
+scripts/
+
+# 8. Notebooks, papers (except the 3 JSON files copied explicitly), decks, docs
+notebooks/
+*.ipynb
+.ipynb_checkpoints/
+presentation/
+report/
+paper/final/CreditLens_Final_Paper*
+paper/final/latex/
+paper/final/repro/*.py
+paper/final/repro/*.md
+paper/final/repro/shap_test_split_summary.json
+docs/
+models/

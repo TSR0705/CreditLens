@@ -1,0 +1,28 @@
+# CreditLens Backend Blueprint for Render (optional fallback if Cloud Run is unavailable)
+# Sizing based on measured Linux Docker peak RAM: 648.7 MiB idle after cache build,
+# 1.487 GiB under 5x concurrent 256-feature inference + TreeSHAP.
+# Render Free (512 MB RAM) will OOM-kill this container; minimum 2 GB RAM (standard) is required.
+services:
+  - type: web
+    name: creditlens-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: standard
+    healthCheckPath: /api/health
+    autoDeploy: false
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: PORT
+        value: "10000"
+      - key: PROJECT_ROOT
+        value: /app
+      - key: PREDICTION_LOG_EPHEMERAL
+        value: "true"
+      - key: RATE_LIMIT_ENABLED
+        value: "true"
+      - key: CORS_ORIGINS
+        sync: false
+      - key: API_AUTH_KEY
+        sync: false

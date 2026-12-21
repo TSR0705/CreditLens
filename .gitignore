@@ -25,25 +25,45 @@ logs/
 data/bronze/
 data/silver/
 data/gold/
-data/model_input/
-data/model_input_test/
-data/splits/
 data/_verify.parquet/
 data/_phase0_spark_check/
-*.parquet
 *.orc
 *.avro
 *.csv
+
+# Unignore production inference data assets
+!data/splits/**
+!data/model_input_test/**
+!data/model_input/**
+
+# Global parquet rule (ignore generic root parquets but keep production data)
+*.parquet
+!data/splits/**
+!data/model_input_test/**
+!data/model_input/**
+!artifacts/explainability/**
 
 # Models & Preprocessing Artifacts
 /models/
 *.joblib
 *.pkl
 *.model
-!artifacts/preprocessing/*.joblib
+
+# Whitelist frozen production inference models (< 1 MB each)
+!artifacts/models/phase8_best_xgboost.joblib
+!artifacts/models/phase11_independent_calibrator.joblib
+!artifacts/models/tree_preprocessor.joblib
 !artifacts/models/*.json
+
+# Whitelist production explainability artifacts
 !artifacts/explainability/
 !artifacts/explainability/*.csv
+!artifacts/explainability/*.parquet
+!artifacts/explainability/*.json
+
+# Explicitly ignore heavy non-deployed models (> 600 MB)
+artifacts/models/random_forest.joblib
+
 
 # Reports (generated / transient)
 reports/generated/
@@ -55,6 +75,9 @@ reports/benchmark_results.csv
 !reports/*.csv
 
 # Spark / Hadoop temporary artifacts
+*.crc
+.*.crc
+_SUCCESS
 derby.log
 metastore_db/
 spark-warehouse/
@@ -82,3 +105,17 @@ desktop.ini
 # Runtime data written by the CreditLens API (not versioned)
 artifacts/predictions/
 artifacts/dashboard_cache/
+
+# Environment files & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.cert
+*.crt
+id_rsa*
+secrets.json
+credentials.json
+.vercel/
+
