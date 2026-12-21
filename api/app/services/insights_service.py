@@ -43,13 +43,18 @@ def _mtime(path) -> float:
 
 
 def _cached(name: str, sources: List, builder):
+    from api.app.core.config import ENVIRONMENT
+
     DASHBOARD_CACHE_DIR.mkdir(parents=True, exist_ok=True)
     cache_path = DASHBOARD_CACHE_DIR / f"{name}.json"
     stamp = max(_mtime(p) for p in sources)
     if cache_path.exists():
         with open(cache_path, "r", encoding="utf-8") as f:
             payload = json.load(f)
-        if payload.get("_source_mtime") == stamp:
+        # In production containers, Docker COPY resets file mtimes; trust the bundled precomputed cache
+        if payload.get("data") is not None and (
+            payload.get("_source_mtime") == stamp or ENVIRONMENT == "production"
+        ):
             return payload["data"]
     data = builder()
     with open(cache_path, "w", encoding="utf-8") as f:

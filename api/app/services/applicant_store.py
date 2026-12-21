@@ -1,25 +1,75 @@
 """Read-only access to the model-ready applicant tables (Phase 5 output).
 
-The tables are large (307,511 x 258 and 48,744 x 257), so rows are read with
-pyarrow predicate push-down instead of loading the whole file into memory.
+Uses single-threaded fragment/row-group Parquet scans so the API fits cleanly
+within 512 MB RAM containers without loading the entire 142 MB table.
 """
 
 from functools import lru_cache
+import gc
+import pathlib
+import threading
 from typing import List, Optional
 
 import pandas as pd
-import pyarrow.compute as pc
+import pyarrow as pa
 import pyarrow.parquet as pq
 
 from api.app.core.config import MODEL_INPUT_PATH, MODEL_INPUT_TEST_PATH, SPLITS_DIR
 
+pa.set_cpu_count(1)
+pa.set_io_thread_count(1)
+
 ID_COL = "SK_ID_CURR"
+_SCAN_LOCK = threading.Lock()
+
+
+def _parquet_files(path: pathlib.Path) -> List[pathlib.Path]:
+    if not path.exists():
+        return []
+    return sorted(path.glob("*.parquet")) if path.is_dir() else [path]
 
 
 def _ids_from_parquet(path, column: str = ID_COL) -> List[int]:
-    if not path.exists():
+    files = _parquet_files(path)
+    if not files:
         return []
-    return pq.read_table(path, columns=[column]).column(column).to_pylist()
+    out: List[int] = []
+    with _SCAN_LOCK:
+        for fp in files:
+            pf = pq.ParquetFile(fp)
+            for rg in range(pf.num_row_groups):
+                out.extend(pf.read_row_group(rg, columns=[column], use_threads=False).column(0).to_pylist())
+        pa.default_memory_pool().release_unused()
+    return out
+
+
+def scan_rows_by_id(path: pathlib.Path, ids: List[int]) -> pd.DataFrame:
+    """Read only matching rows by SK_ID_CURR fragment-by-fragment (bounded memory)."""
+    target = set(ids)
+    files = _parquet_files(path)
+    if not target or not files:
+        return pd.DataFrame()
+    found = []
+    with _SCAN_LOCK:
+        for fp in files:
+            if not target:
+                break
+            pf = pq.ParquetFile(fp)
+            for rg in range(pf.num_row_groups):
+                if not target:
+                    break
+                rg_ids = pf.read_row_group(rg, columns=[ID_COL], use_threads=False).column(0).to_pylist()
+                hit_indices = [i for i, val in enumerate(rg_ids) if val in target]
+                if hit_indices:
+                    tbl = pf.read_row_group(rg, use_threads=False).take(hit_indices)
+                    found.append(tbl.to_pandas())
+                    for i in hit_indices:
+                        target.discard(rg_ids[i])
+        pa.default_memory_pool().release_unused()
+        gc.collect()
+    if not found:
+        return pd.DataFrame()
+    return pd.concat(found, ignore_index=True)
 
 
 @lru_cache(maxsize=1)
@@ -52,12 +102,14 @@ def partition_of(applicant_id: int) -> Optional[str]:
 def load_applicants(ids: List[int]) -> pd.DataFrame:
     """Load full feature rows for the given applicant IDs from whichever table holds them."""
     frames = []
+    remaining = set(ids)
     for path in (MODEL_INPUT_PATH, MODEL_INPUT_TEST_PATH):
-        if not path.exists():
+        if not remaining or not path.exists():
             continue
-        table = pq.read_table(path, filters=[(ID_COL, "in", list(ids))])
-        if table.num_rows:
-            frames.append(table.to_pandas())
+        df_part = scan_rows_by_id(path, list(remaining))
+        if not df_part.empty:
+            frames.append(df_part)
+            remaining -= set(df_part[ID_COL].tolist())
     if not frames:
         return pd.DataFrame()
     df = pd.concat(frames, ignore_index=True)

@@ -1,16 +1,16 @@
-# CreditLens Backend Blueprint for Render (optional fallback if Cloud Run is unavailable)
-# Sizing based on measured Linux Docker peak RAM: 648.7 MiB idle after cache build,
-# 1.487 GiB under 5x concurrent 256-feature inference + TreeSHAP.
-# Render Free (512 MB RAM) will OOM-kill this container; minimum 2 GB RAM (standard) is required.
+# CreditLens Backend Blueprint for Render Free Tier ($0/mo, 512 MB RAM, 0.1 CPU)
+# Verified inside a hard --memory=512m --memory-swap=512m Docker container:
+#   - Startup: 141.4 MiB | All 19 GETs: 169.4 MiB | 5x concurrent (100339): 238.8 MiB
+#   - Worst-case last-row scan (456255 + 456250): 449.4 MiB peak (OOMKilled=false)
 services:
   - type: web
     name: creditlens-api
     runtime: docker
     dockerfilePath: ./Dockerfile
     dockerContext: .
-    plan: standard
+    plan: free
     healthCheckPath: /api/health
-    autoDeploy: false
+    autoDeploy: true
     envVars:
       - key: ENVIRONMENT
         value: production
@@ -23,6 +23,6 @@ services:
       - key: RATE_LIMIT_ENABLED
         value: "true"
       - key: CORS_ORIGINS
-        sync: false
+        value: https://creditlens-gilt-gamma.vercel.app
       - key: API_AUTH_KEY
         sync: false

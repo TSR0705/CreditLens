@@ -20,9 +20,8 @@ artifacts/models/phase8_calibrated_model.joblib
 artifacts/models/phase11_oof_train_predictions.parquet
 artifacts/explainability/e5_panel_metadata.parquet
 
-# 3. Local dev runtime logs & caches (Container creates fresh empty dirs)
+# 3. Local dev runtime logs (keep tiny 8.5 KB precomputed dashboard_cache JSONs)
 artifacts/predictions/
-artifacts/dashboard_cache/
 
 # 4. Non-runtime report binaries, figures & implementation notes (~13.5 MB)
 reports/figures/

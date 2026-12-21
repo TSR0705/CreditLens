@@ -11,7 +11,7 @@ from api.app.core.config import (
     OPERATING_THRESHOLD,
     SHAP_TEST_VALUES_PATH,
 )
-from api.app.services.applicant_store import load_applicants, partition_of
+from api.app.services.applicant_store import load_applicants, partition_of, scan_rows_by_id
 from api.app.services.model_service import get_inference_engine
 from api.app.services.prediction_log import append_prediction_entry, count_predictions, record_prediction
 
@@ -41,12 +41,10 @@ def _get_genuine_shap_factors(sk_id_curr: int) -> Optional[List[Dict[str, Any]]]
     if not shap_parquet.exists():
         return None
     try:
-        import pyarrow.dataset as ds
-        dataset = ds.dataset(str(shap_parquet), format="parquet")
-        table = dataset.to_table(filter=ds.field("SK_ID_CURR") == sk_id_curr)
-        if len(table) == 0:
+        df_match = scan_rows_by_id(shap_parquet, [sk_id_curr])
+        if df_match.empty:
             return None
-        df_row = table.to_pandas().drop(columns=["SK_ID_CURR"]).iloc[0]
+        df_row = df_match.drop(columns=["SK_ID_CURR"]).iloc[0]
         top5_idx = df_row.abs().sort_values(ascending=False).head(5).index
         factors = []
         for feat in top5_idx:

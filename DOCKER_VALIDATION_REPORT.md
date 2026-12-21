@@ -60,9 +60,22 @@
 | `/api/project/overview?profile=age` | **`394.1 ms`** | First call (builds dashboard cache) |
 | Cold inference + TreeSHAP (`100339`) | **`286.6 ms`** | `prob=0.015400`, `LOW`, `GENUINE_MODEL`, `GENUINE_TREESHAP` |
 | Warm inference + TreeSHAP (10× seq.) | **`215.9–267.6 ms`** | Median **`236.1 ms`** |
-| 5× concurrent inference burst | **`1,202.2 ms` total** | `5/5 HTTP 200` (`918.5–1,177.7 ms` per req) |
+- **5× concurrent inference burst:** **`1,202.2 ms` total** (`5/5 HTTP 200`, `918.5–1,177.7 ms` per req)
 
-> **Resource Sizing Finding:** Because PyArrow dataset reads + concurrent scoring threads reached **`1.487 GiB`**, **512 MB RAM hosts (e.g., Render Free / Starter) will OOM-kill this container**. Minimum recommended container memory is **`2 GiB` RAM**.
+### Post-Optimization Verification (`creditlens-api:free512` — Hard `--memory=512m --memory-swap=512m`)
+Switched `applicant_store.py` & `prediction_service.py` to single-threaded fragment/row-group Parquet scans (`pa.set_cpu_count(1)`, `pa.set_io_thread_count(1)`, `_SCAN_LOCK`, `use_threads=False`, `release_unused()`) and bundled the 4 tiny `artifacts/dashboard_cache/*.json` files (`8.5 KB`):
+
+| Metric | Before (Multi-threaded) | After (`free512`) |
+| :--- | :---: | :---: |
+| Startup RAM | `140.4 MiB` | **`141.4 MiB` (27.6% of 512 MB)** |
+| After all 19 GETs + Overview | `648.7 MiB` *(OOM on 512 MB)* | **`169.4 MiB` (33.1% of 512 MB)** |
+| 10× seq. `score(100339)` latency | `236.1 ms` median | **`115.8 ms` median (`94.8–169.2 ms`)** |
+| 5× concurrent `score(100339)` peak RAM | `1.487 GiB` *(OOM on 512 MB)* | **`238.8 MiB` (46.6% of 512 MB)** |
+| 5× concurrent latency | `918.5–1,177.7 ms` | **`347.8–571.7 ms` (`5/5 200 OK`)** |
+| Worst-case last-row IDs (`456255` + `456250`) | OOM | **`449.4 MiB` peak (`OOMKilled=false`)** |
+| Pytest API + M2 + Security (58 tests) | `32.61 s` | **`5.55 s` (`58/58 PASS`)** |
+
+> **Result:** Fits safely inside **Render Free (`512 MB RAM`, `$0/mo`, no credit card required)** with zero mock data and 100% genuine 256-feature XGBoost + OOF Isotonic + TreeSHAP.
 
 ---
 
