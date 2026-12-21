@@ -10,6 +10,11 @@ from src.inference.engine import CreditLensInferenceEngine
 _ENGINE_INSTANCE: Optional[CreditLensInferenceEngine] = None
 
 
+def is_engine_loaded() -> bool:
+    """Check if the inference engine is already initialized without triggering a load."""
+    return _ENGINE_INSTANCE is not None
+
+
 def get_inference_engine() -> CreditLensInferenceEngine:
     """Singleton getter for CreditLensInferenceEngine."""
     global _ENGINE_INSTANCE

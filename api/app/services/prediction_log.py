@@ -12,10 +12,31 @@ import threading
 from datetime import datetime, timezone
 from typing import Any, Dict, List
 
-from api.app.core.config import PREDICTION_LOG_PATH, PREDICTIONS_DIR
+from api.app.core.config import PREDICTION_LOG_MAX_ENTRIES, PREDICTION_LOG_PATH
 
 _LOCK = threading.Lock()
 RISK_TIER_LABELS = {"LOW": "Low Risk", "MEDIUM": "Medium Risk", "HIGH": "High Risk"}
+
+
+def append_prediction_entry(entry: Dict[str, Any]) -> Dict[str, Any]:
+    """Thread-safe bounded append to the operational JSONL prediction log."""
+    PREDICTION_LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+    line = json.dumps(entry) + "\n"
+    with _LOCK:
+        with open(PREDICTION_LOG_PATH, "a", encoding="utf-8") as f:
+            f.write(line)
+        # Bound log growth on ephemeral container filesystems
+        if PREDICTION_LOG_MAX_ENTRIES > 0:
+            try:
+                with open(PREDICTION_LOG_PATH, "r", encoding="utf-8") as f:
+                    lines = [ln for ln in f if ln.strip()]
+                if len(lines) > PREDICTION_LOG_MAX_ENTRIES:
+                    kept = lines[-PREDICTION_LOG_MAX_ENTRIES:]
+                    with open(PREDICTION_LOG_PATH, "w", encoding="utf-8") as f:
+                        f.writelines(ln if ln.endswith("\n") else ln + "\n" for ln in kept)
+            except OSError:
+                pass
+    return entry
 
 
 def record_prediction(score: Dict[str, Any], source: str, sk_id_curr: int | None = None) -> Dict[str, Any]:
@@ -31,11 +52,7 @@ def record_prediction(score: Dict[str, Any], source: str, sk_id_curr: int | None
         "source": source,  # "check_risk" | "search" | "sample"
         "scored_at": datetime.now(timezone.utc).isoformat(),
     }
-    PREDICTIONS_DIR.mkdir(parents=True, exist_ok=True)
-    with _LOCK:
-        with open(PREDICTION_LOG_PATH, "a", encoding="utf-8") as f:
-            f.write(json.dumps(entry) + "\n")
-    return entry
+    return append_prediction_entry(entry)
 
 
 def read_predictions(limit: int = 5) -> List[Dict[str, Any]]:

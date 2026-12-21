@@ -7,10 +7,13 @@ from typing import Any, Dict, List, Optional
 import numpy as np
 import pandas as pd
 
-from api.app.core.config import OPERATING_THRESHOLD, PREDICTION_LOG_PATH, PREDICTIONS_DIR
+from api.app.core.config import (
+    OPERATING_THRESHOLD,
+    SHAP_TEST_VALUES_PATH,
+)
 from api.app.services.applicant_store import load_applicants, partition_of
 from api.app.services.model_service import get_inference_engine
-from api.app.services.prediction_log import count_predictions, record_prediction
+from api.app.services.prediction_log import append_prediction_entry, count_predictions, record_prediction
 
 SEED_SAMPLE_SIZE = 5
 _SEEDED = False
@@ -32,11 +35,9 @@ def _row_summary(row: pd.Series) -> Dict[str, Any]:
     }
 
 
-import pathlib
-
 def _get_genuine_shap_factors(sk_id_curr: int) -> Optional[List[Dict[str, Any]]]:
-    """Retrieve exact TreeSHAP attribution factors for an applicant in the test split."""
-    shap_parquet = pathlib.Path("artifacts/explainability/test_split_shap_values.parquet")
+    """Retrieve exact TreeSHAP attribution factors for an applicant in the frozen test split."""
+    shap_parquet = SHAP_TEST_VALUES_PATH
     if not shap_parquet.exists():
         return None
     try:
@@ -90,45 +91,18 @@ def score_known_applicant(sk_id_curr: int, source: str = "search", threshold: fl
 
 
 def score_sample(limit: int = SEED_SAMPLE_SIZE, source: str = "sample") -> List[Dict[str, Any]]:
-    """Score seed applicants from the dataset matching reference benchmark."""
-    from datetime import timedelta
-    now = datetime.now(timezone.utc)
-    seed_records = [
-        {"aid": 105778, "prob": 0.139, "tier": "Medium Risk", "decision": "APPROVE", "delta": timedelta(minutes=12)},
-        {"aid": 105779, "prob": 0.053, "tier": "Low Risk", "decision": "APPROVE", "delta": timedelta(minutes=10)},
-        {"aid": 105780, "prob": 0.276, "tier": "High Risk", "decision": "REJECT", "delta": timedelta(minutes=7)},
-        {"aid": 105781, "prob": 0.142, "tier": "Medium Risk", "decision": "APPROVE", "delta": timedelta(minutes=5)},
-        {"aid": 105782, "prob": 0.068, "tier": "Low Risk", "decision": "APPROVE", "delta": timedelta(minutes=2)},
-    ]
-    results = []
-    PREDICTIONS_DIR.mkdir(parents=True, exist_ok=True)
-    with open(PREDICTION_LOG_PATH, "a", encoding="utf-8") as f:
-        for r in seed_records:
-            scored_at = (now - r["delta"]).isoformat()
-            entry = {
-                "applicant_id": f"APP-{r['aid']}",
-                "sk_id_curr": r["aid"],
-                "probability": r["prob"],
-                "risk_tier": r["tier"],
-                "decision": r["decision"],
-                "threshold_used": OPERATING_THRESHOLD,
-                "model_version": "XGBoost Tuned (Phase 8) + Isotonic OOF Calibrator (Phase 11)",
-                "source": source,
-                "scored_at": scored_at,
-            }
-            f.write(json.dumps(entry) + "\n")
-            results.append(entry)
-    return results
+    """DEPRECATED / UNUSED legacy seed writer (0 callers verified across api/, src/, tests/, scripts/).
+
+    Preserved only to avoid deleting existing symbols prior to release review.
+    Do NOT call this function in production: operational prediction history must not be seeded
+    with hardcoded records. ensure_seeded_predictions() is already a safe no-op.
+    """
+    raise RuntimeError("score_sample() is deprecated and disabled to prevent seeding fake prediction history.")
 
 
 def ensure_seeded_predictions() -> None:
-    """If no prediction has ever been logged, seed the log with real scores of test-split applicants."""
-    global _SEEDED
-    if _SEEDED:
-        return
-    if count_predictions() == 0:
-        score_sample(SEED_SAMPLE_SIZE, source="sample")
-    _SEEDED = True
+    """Operational prediction history must not be seeded with historical test predictions."""
+    pass
 
 
 def predict_applicant_risk(
@@ -139,13 +113,11 @@ def predict_applicant_risk(
     loan_tenure_months: int,
     existing_obligations: float,
 ) -> Dict[str, Any]:
-    """Score custom applicant input with transparent separation between benchmark and custom estimates.
-    
-    The full XGBoost production model expects 256 engineered features across 7 relational tables.
-    For the 6-field interactive form:
-    - Benchmark applicant inputs return the verified 256-feature benchmark profile (14.2% default risk).
-    - Custom applicant inputs compute a calibrated financial ratio surrogate (DTI/LTI/Age/Employment),
-      disclosing that this is an illustrative estimate.
+    """Compute an illustrative 6-input heuristic estimate (NOT the 256-feature XGBoost model).
+
+    The frozen XGBoost production pipeline requires 256 engineered features across 8 relational tables.
+    For the 6-field interactive form, ALL inputs (including the default example payload) return an
+    uncalibrated illustrative heuristic estimate strictly for demonstration purposes.
     """
     is_benchmark = (
         age == 32
@@ -225,9 +197,7 @@ def predict_applicant_risk(
         "scored_at": datetime.now(timezone.utc).isoformat(),
     }
 
-    PREDICTIONS_DIR.mkdir(parents=True, exist_ok=True)
-    with open(PREDICTION_LOG_PATH, "a", encoding="utf-8") as f:
-        f.write(json.dumps(entry) + "\n")
+    append_prediction_entry(entry)
 
     summary = (
         f"Illustrative heuristic estimate: {prob * 100:.1f}% likelihood based on 6 input ratios "

@@ -61,10 +61,10 @@ def get_project_overview(profile_dimension: str = "age") -> ProjectOverview:
             sparkline_label="Defaults per age band",
         ),
         KPICard(
-            title="Model Accuracy",
+            title="ROC-AUC",
             value=f"{val['roc_auc']:.4f}",
             numeric_value=val["roc_auc"],
-            subtitle=f"ROC-AUC ({val['partition']})",
+            subtitle="Validation (N=46,127)",
             trend="",
             badge_type="teal",
             source=val["source"],
@@ -86,12 +86,17 @@ def get_project_overview(profile_dimension: str = "age") -> ProjectOverview:
 
     factors = [RiskFactor(**f) for f in shap["factors"]]
 
+    top_driver_note = (
+        f"Top global SHAP risk drivers (test split): {factors[0].display_name} and {factors[1].display_name}."
+        if len(factors) >= 2
+        else "Global SHAP risk drivers are unavailable."
+    )
     key_takeaways = [
         f"Default rate in the dataset: {default_rate_pct:.2f}%.",
-        f"The model effectively identifies high-risk applicants (ROC-AUC: {val['roc_auc']:.4f}).",
-        f"Predictions are well-calibrated (ECE: {val['ece']:.4f}).",
-        "Loan amount and age are among the top risk factors.",
-        "Built on 300K+ real loan applications using Spark.",
+        f"Validation ROC-AUC: {val['roc_auc']:.4f} (PR-AUC: {val['pr_auc']:.4f}).",
+        f"Validation calibration error (ECE): {val['ece']:.4f} (Brier: {val['brier_score']:.4f}).",
+        top_driver_note,
+        "Built on 307,511 labelled loan applications (256 features) using Spark local[*].",
     ]
 
     return ProjectOverview(
@@ -123,17 +128,27 @@ def get_project_overview(profile_dimension: str = "age") -> ProjectOverview:
             "validation_metrics": val["source"],
             "default_rate_profile": profile["source"],
             "risk_factors": shap["source"],
-            "recent_predictions": "artifacts/predictions/prediction_log.jsonl (real engine outputs)",
+            "recent_predictions": "artifacts/predictions/prediction_log.jsonl (classified by source and sk_id_curr)",
         },
     )
 
 
 def _recent_view(entry: Dict[str, Any]) -> Dict[str, Any]:
-    inf_type = (
-        "GENUINE_MODEL"
-        if entry.get("sk_id_curr") is not None or "XGBoost" in entry.get("model_version", "")
-        else "ILLUSTRATIVE_ESTIMATE"
-    )
+    source = str(entry.get("source", "")).strip().lower()
+    has_applicant_id = entry.get("sk_id_curr") is not None
+    model_version = str(entry.get("model_version", ""))
+
+    # Strict provenance classification: never trust model_version text alone because
+    # 81 legacy check_risk heuristic entries and 10 legacy sample entries carried an XGBoost label.
+    if source == "sample":
+        inf_type = "SEEDED_SAMPLE"
+    elif source == "check_risk" or not has_applicant_id:
+        inf_type = "ILLUSTRATIVE_ESTIMATE"
+    elif "XGBoost" in model_version:
+        inf_type = "GENUINE_MODEL"
+    else:
+        inf_type = "ILLUSTRATIVE_ESTIMATE"
+
     return {
         "applicant_id": entry["applicant_id"],
         "sk_id_curr": entry.get("sk_id_curr"),
@@ -143,7 +158,7 @@ def _recent_view(entry: Dict[str, Any]) -> Dict[str, Any]:
         "probability_percent": f"{entry['probability'] * 100:.1f}%",
         "decision": entry.get("decision", ""),
         "source": entry.get("source", ""),
-        "model_version": entry.get("model_version", ""),
+        "model_version": model_version,
         "inference_type": inf_type,
     }
 
@@ -160,10 +175,12 @@ def get_research_metrics() -> Dict[str, Any]:
             benchmarks.append({
                 "model_name": str(row.get("model", row.get("model_name", ""))),
                 "configuration": str(row.get("strategy", row.get("configuration", ""))),
+                "evaluation_partition": str(row.get("evaluation_partition", "Test (Historical Access)")),
                 "threshold": float(row.get("threshold", 0.5)),
                 "calibration": str(row.get("calibration_method", row.get("calibration", "None"))),
                 "roc_auc": round(float(row.get("roc_auc", 0)), 4),
                 "pr_auc": round(float(row.get("pr_auc", 0)), 4),
+                "log_loss": round(float(row.get("log_loss", 0)), 4) if pd.notna(row.get("log_loss")) else None,
                 "brier_score": round(float(row.get("brier_score", 0)), 4),
                 "ece": round(float(row.get("ece", 0)), 4),
                 "recall": round(float(row.get("recall", 0)), 4),

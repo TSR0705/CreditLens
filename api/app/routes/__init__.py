@@ -6,6 +6,7 @@ from api.app.routes.model import router as model_router
 from api.app.routes.research import router as research_router
 from api.app.routes.applicants import router as applicants_router
 from api.app.routes.predictions import router as predictions_router
+from api.app.routes.data import router as data_router
 
 __all__ = [
     "health_router",
@@ -14,4 +15,5 @@ __all__ = [
     "research_router",
     "applicants_router",
     "predictions_router",
+    "data_router",
 ]

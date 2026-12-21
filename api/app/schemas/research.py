@@ -7,10 +7,12 @@ from pydantic import BaseModel
 class ModelBenchmarkRow(BaseModel):
     model_name: str
     configuration: str
+    evaluation_partition: Optional[str] = None
     threshold: float
     calibration: str
     roc_auc: float
     pr_auc: float
+    log_loss: Optional[float] = None
     brier_score: float
     ece: float
     recall: float

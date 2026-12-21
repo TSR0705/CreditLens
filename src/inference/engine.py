@@ -8,7 +8,9 @@ Provides leak-free, production-grade inference using:
 - Frozen operating threshold (tau = 0.1600) and regulatory risk bands
 """
 
+import hashlib
 import json
+import os
 import pathlib
 from typing import Any, Dict, List, Optional, Tuple, Union
 
@@ -16,9 +18,28 @@ import joblib
 import numpy as np
 import pandas as pd
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
+_env_root = os.environ.get("PROJECT_ROOT")
+if _env_root:
+    ROOT = pathlib.Path(_env_root).resolve()
+else:
+    ROOT = pathlib.Path(__file__).resolve().parents[2]
+
 MODELS_DIR = ROOT / "artifacts" / "models"
 PREPROCESSING_DIR = ROOT / "artifacts" / "preprocessing"
+
+EXPECTED_CHECKSUMS = {
+    "base_model": "8ef900b09eef7b099f15218a953284967d03d5a33020198bd173c823cadb4ba0",
+    "calibrator": "7a8ec3a8ccd164eef5507f8176b5c977440a03155e0f9478443a77d709e8f05a",
+    "preprocessor": "deb7836edf45ca57e4346572951023196a731fbef4d707eefc0dfe98fac1fc3d",
+}
+
+
+def compute_sha256(path: pathlib.Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while chunk := f.read(65536):
+            h.update(chunk)
+    return h.hexdigest().lower()
 
 
 class CreditLensInferenceEngine:
@@ -39,6 +60,7 @@ class CreditLensInferenceEngine:
         self._preprocessor = None
         self._feature_names = None
         self._cat_columns = None
+        self.checksums_verified = False
 
         self._load_artifacts()
 
@@ -50,6 +72,18 @@ class CreditLensInferenceEngine:
             raise FileNotFoundError(f"Calibrator not found at {self.calibrator_path}")
         if not self.preprocessor_path.exists():
             raise FileNotFoundError(f"Preprocessor not found at {self.preprocessor_path}")
+
+        # Verify cryptographic SHA256 checksums before loading
+        self.checksums = {
+            "base_model": compute_sha256(self.model_path),
+            "calibrator": compute_sha256(self.calibrator_path),
+            "preprocessor": compute_sha256(self.preprocessor_path),
+        }
+        for name, actual in self.checksums.items():
+            expected = EXPECTED_CHECKSUMS.get(name)
+            if expected and actual != expected:
+                raise ValueError(f"Checksum mismatch for {name}: expected {expected}, got {actual}")
+        self.checksums_verified = True
 
         self._base_model = joblib.load(self.model_path)
         self._calibrator = joblib.load(self.calibrator_path)
