@@ -124,8 +124,8 @@ Full interactive schema: **[creditlens-api-k3va.onrender.com/docs](https://credi
 
 ```bash
 # 1. Clone repo
-git clone https://github.com/TSR0705/BIG_DATA_PROJECT.git
-cd BIG_DATA_PROJECT
+git clone https://github.com/TSR0705/CreditLens.git
+cd CreditLens
 
 # 2. Backend (Python 3.11+)
 python -m venv venv
