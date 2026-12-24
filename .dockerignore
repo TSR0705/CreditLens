@@ -23,9 +23,8 @@ artifacts/explainability/e5_panel_metadata.parquet
 # 3. Local dev runtime logs (keep tiny 8.5 KB precomputed dashboard_cache JSONs)
 artifacts/predictions/
 
-# 4. Non-runtime report binaries, figures & implementation notes (~13.5 MB)
+# 4. Non-runtime report binaries & figures (~10.5 MB)
 reports/figures/
-reports/implementation/
 reports/*.docx
 
 # 5. Virtual environments & Python bytecode (Saves ~1.35 GB)
